@@ -241,19 +241,34 @@ MIT License — see [LICENSE](LICENSE) for details.
 
 ---
 
-## 🙏 Acknowledgments
-
-- Built for the [OpenClaw](https://github.com/openclaw/openclaw) AI agent framework
-- Inspired by mission control systems and DevOps dashboards
-- Created by [Duran Inci](https://github.com/duraninci)
-
----
-
 ## 🔗 Related Projects
 
 - [OpenClaw](https://github.com/openclaw/openclaw) — The AI agent framework
 - [OpenClaw Token Optimization](https://github.com/duraninci/openclaw-token-optimization) — Reduce AI costs by 90%
+- [OpenClaw Legal Skills](https://github.com/duraninci/openclaw-legal-skills) — AI-powered legal analysis
 
 ---
 
-**Built with ♜ by developers who got tired of not knowing what their AI agents were doing.**
+## 🛠️ Who Built This
+
+Built by **[Duran Inci](https://duraninci.com)** and the teams at **[Optimum7](https://optimum7.com)** and **[Zen Media](https://zenmedia.com)**.
+
+We build AI-powered systems for ecommerce companies and B2B brands. RookOS came out of our need to actually see what our AI agents were doing instead of hoping they didn't break anything.
+
+**More of our work:**
+- 📺 [YouTube](https://youtube.com/@duraninci) — AI, ecommerce, and business strategy
+- 🔗 [LinkedIn](https://linkedin.com/in/duraninci)
+- 🐦 [Twitter/X](https://twitter.com/duraninci)
+
+---
+
+## 🤝 Work With Us
+
+If you're building with AI agents at scale and want help:
+
+| What | Who |
+|------|-----|
+| AI agent implementation & automation | [Optimum7](https://optimum7.com) |
+| B2B visibility & thought leadership | [Zen Media](https://zenmedia.com) |
+
+Or just say hi — we like meeting people who build things.
