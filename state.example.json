@@ -1,0 +1,47 @@
+{
+  "lastUpdated": "2026-03-04T12:00:00.000Z",
+  "rook": {
+    "status": "available",
+    "task": "Monitoring inbox",
+    "lastAction": "Completed API integration task",
+    "startedAt": null,
+    "currentTask": "Monitoring inbox"
+  },
+  "subagents": {
+    "active": [],
+    "capacity": 8,
+    "available": 8
+  },
+  "queue": [],
+  "alerts": [],
+  "recentActivity": [
+    {
+      "time": "11:45 AM",
+      "action": "Completed code review for PR #42",
+      "by": "Rook"
+    },
+    {
+      "time": "11:30 AM",
+      "action": "Spawned sub-agent for documentation update",
+      "by": "Rook"
+    },
+    {
+      "time": "11:15 AM",
+      "action": "Task added: Implement user authentication",
+      "by": "Rook"
+    }
+  ],
+  "stats": {
+    "backlog": 12,
+    "pending": 3,
+    "planning": 5,
+    "queue": 2,
+    "done": 47,
+    "critical": 1
+  },
+  "status": "available",
+  "currentAction": "Monitoring inbox",
+  "subAgentCount": 0,
+  "subAgentSlots": 8,
+  "lastSynced": "2026-03-04T12:00:00.000Z"
+}

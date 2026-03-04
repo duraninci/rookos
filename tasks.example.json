@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "lastUpdated": "2026-03-04T12:00:00.000Z",
+  "tasks": [
+    {
+      "id": "task-example-001",
+      "title": "Implement User Authentication System",
+      "details": "Build OAuth2 authentication with Google and GitHub providers. Include refresh token handling and session management.",
+      "source": "manual",
+      "priority": "high",
+      "status": "active",
+      "owner": "Rook",
+      "createdAt": "2026-03-04T10:00:00.000Z"
+    },
+    {
+      "id": "task-example-002",
+      "title": "API Documentation Update",
+      "details": "Update OpenAPI spec for v2 endpoints. Include request/response examples and error codes.",
+      "source": "rook-auto",
+      "priority": "medium",
+      "status": "pending",
+      "owner": "Rook",
+      "createdAt": "2026-03-04T09:30:00.000Z"
+    },
+    {
+      "id": "task-example-003",
+      "title": "Database Migration Planning",
+      "details": "Plan migration from PostgreSQL 14 to 16. Identify breaking changes and rollback strategy.",
+      "source": "manual",
+      "priority": "medium",
+      "status": "planning",
+      "owner": "Rook",
+      "createdAt": "2026-03-04T09:00:00.000Z"
+    },
+    {
+      "id": "task-example-004",
+      "title": "Performance Optimization Sprint",
+      "details": "Reduce API response times by 40%. Focus on N+1 queries and caching strategy.",
+      "source": "manual",
+      "priority": "high",
+      "status": "pending",
+      "owner": "Rook",
+      "createdAt": "2026-03-03T14:00:00.000Z"
+    },
+    {
+      "id": "task-example-005",
+      "title": "Security Audit Preparation",
+      "details": "Prepare documentation and access for external security audit scheduled next month.",
+      "source": "manual",
+      "priority": "low",
+      "status": "backlog",
+      "owner": "Rook",
+      "createdAt": "2026-03-02T11:00:00.000Z"
+    }
+  ]
+}

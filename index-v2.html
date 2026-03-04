@@ -1,0 +1,3126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="refresh" content="30">
+  <title>RookOS — Command Center</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+  <style>
+    /* Icon styling */
+    .icon-primary { color: #00d4ff; }
+    .icon-success { color: #00ff88; }
+    .icon-warning { color: #ffaa00; }
+    .icon-danger { color: #ff4444; }
+    .icon-muted { color: #666; }
+    .fa-icon { margin-right: 6px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 50%, #16213e 100%);
+      color: #eee;
+      min-height: 100vh;
+      overflow-x: auto;
+    }
+    
+    /* Header */
+    .header {
+      background: rgba(0,0,0,0.5);
+      padding: 12px 25px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #333;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header h1 { font-size: 22px; display: flex; align-items: center; gap: 10px; }
+    .header h1 span { color: #00d4ff; }
+    .header-right { display: flex; align-items: center; gap: 15px; }
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0,255,136,0.2);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+    }
+    .live-dot {
+      width: 8px; height: 8px;
+      background: #00ff88;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(0.9); }
+    }
+    .view-toggle {
+      display: flex;
+      background: rgba(255,255,255,0.1);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .view-btn {
+      padding: 6px 14px;
+      border: none;
+      background: transparent;
+      color: #888;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+    .view-btn.active {
+      background: #00d4ff;
+      color: #000;
+    }
+    .view-btn:hover:not(.active) { color: #fff; }
+    
+    /* Add Task Button */
+    .add-task-btn {
+      background: linear-gradient(135deg, #00d4ff, #00ff88);
+      border: none;
+      color: #000;
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .add-task-btn:hover {
+      transform: scale(1.05);
+      box-shadow: 0 4px 15px rgba(0,212,255,0.4);
+    }
+    
+    /* Stats Bar */
+    .stats-bar {
+      display: flex;
+      gap: 30px;
+      padding: 15px 25px;
+      background: rgba(0,0,0,0.3);
+      border-bottom: 1px solid #333;
+      flex-wrap: wrap;
+    }
+    .stat { display: flex; flex-direction: column; align-items: center; min-width: 80px; }
+    .stat-value { font-size: 28px; font-weight: bold; color: #00d4ff; }
+    .stat-label { font-size: 10px; color: #666; text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+    
+    /* Quick Status Panel */
+    .quick-panel {
+      background: rgba(0,0,0,0.2);
+      border-bottom: 1px solid #333;
+      padding: 15px 25px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 15px;
+    }
+    .quick-panel.collapsed { display: none; }
+    .quick-card {
+      background: rgba(22, 33, 62, 0.8);
+      border-radius: 12px;
+      padding: 15px;
+      border-left: 4px solid #00ff88;
+    }
+    .quick-card.agents { border-left-color: #00d4ff; }
+    .quick-card.queue { border-left-color: #ffaa00; }
+    .quick-card.alerts { border-left-color: #ff4444; }
+    .quick-card h3 {
+      font-size: 12px;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+    .quick-content { font-size: 14px; }
+    .quick-content strong { color: #00d4ff; }
+    .quick-meta { font-size: 11px; color: #666; margin-top: 5px; }
+    .alert-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .alert-item:last-child { border-bottom: none; }
+    .alert-dot { width: 6px; height: 6px; border-radius: 50%; animation: pulse-red 1s infinite; }
+    .alert-dot.critical { background: #ff0000; }
+    .alert-dot.warning { background: #ffaa00; }
+    @keyframes pulse-red {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    
+    /* Sub-agent spinner animation */
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid rgba(0,212,255,0.3);
+      border-top-color: #00d4ff;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    
+    /* Sub-agent progress bar */
+    .agent-progress-bar {
+      width: 100%;
+      height: 4px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+    .agent-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #00d4ff, #00ff88);
+      border-radius: 2px;
+      transition: width 0.3s ease;
+    }
+    
+    /* Sub-agent steps list */
+    .agent-steps {
+      margin-top: 8px;
+      padding-left: 12px;
+      font-size: 11px;
+      color: #888;
+    }
+    .agent-steps li {
+      list-style: none;
+      position: relative;
+      padding-left: 0;
+      margin-bottom: 3px;
+      line-height: 1.4;
+    }
+    
+    /* Agent card pulse effect while running */
+    @keyframes card-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(0,212,255,0); }
+      50% { box-shadow: 0 0 15px 2px rgba(0,212,255,0.3); }
+    }
+    .task.agent-running {
+      animation: card-pulse 2s ease-in-out infinite;
+    }
+    
+    /* Agent update timestamp */
+    .agent-update-time {
+      font-size: 10px;
+      color: #555;
+      margin-top: 6px;
+      text-align: right;
+    }
+    
+    /* Main Layout - Kanban */
+    .main-layout { display: flex; min-height: calc(100vh - 220px); }
+    .main-layout.list-view { display: none; }
+    
+    /* Columns */
+    .column {
+      flex: 1;
+      min-width: 220px;
+      border-right: 1px solid #333;
+      display: flex;
+      flex-direction: column;
+    }
+    .column:last-child { border-right: none; }
+    .column-header {
+      padding: 12px 15px;
+      border-bottom: 1px solid #333;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(0,0,0,0.2);
+    }
+    .column-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .column-count {
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: bold;
+    }
+    .column-body {
+      flex: 1;
+      padding: 10px;
+      overflow-y: auto;
+    }
+    
+    /* Column Colors */
+    .col-pending .column-title { color: #ffa500; }
+    .col-pending .column-count { background: #ffa500; color: #000; }
+    .col-pending .column-header { background: rgba(255,165,0,0.1); }
+    .col-unassigned .column-title { color: #888; }
+    .col-unassigned .column-count { background: #555; color: #fff; }
+    .col-queue .column-title { color: #ffaa00; }
+    .col-queue .column-count { background: #ffaa00; color: #000; }
+    .col-rook .column-title { color: #00ff88; }
+    .col-rook .column-count { background: #00ff88; color: #000; }
+    .col-agents .column-title { color: #00d4ff; }
+    .col-agents .column-count { background: #00d4ff; color: #000; }
+    .col-done .column-title { color: #666; }
+    .col-done .column-count { background: #444; color: #fff; }
+    .col-planning .column-title { color: #9b59b6; }
+    .col-planning .column-count { background: #9b59b6; color: #fff; }
+    .col-planning .column-header { background: rgba(155,89,182,0.1); }
+    
+    /* Task Cards */
+    .task {
+      background: rgba(30, 40, 70, 0.8);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      cursor: grab;
+      border: 1px solid #333;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .task:hover {
+      border-color: #00d4ff;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(0,212,255,0.2);
+    }
+    .task.dragging { opacity: 0.5; }
+    .task.pending-task {
+      border-color: #ffa500;
+      background: rgba(255,165,0,0.1);
+    }
+    .task-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .task-title {
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 6px;
+      line-height: 1.3;
+      flex: 1;
+      cursor: pointer;
+    }
+    .task-title:hover { color: #00d4ff; }
+    .task-delete {
+      background: none;
+      border: none;
+      color: #555;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 0 4px;
+      line-height: 1;
+      transition: color 0.2s;
+    }
+    .task-delete:hover { color: #ff4444; }
+    .task-meta {
+      font-size: 10px;
+      color: #888;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .task-owner {
+      background: rgba(255,255,255,0.1);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .task-details {
+      display: none;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      font-size: 12px;
+      color: #aaa;
+      line-height: 1.5;
+    }
+    .task-details.expanded { display: block; }
+    .task-details p { margin-bottom: 8px; }
+    .task-details .detail-label {
+      color: #666;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    /* Priority Badge */
+    .priority {
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 9px;
+      font-weight: bold;
+    }
+    .priority-critical { background: #ff0000; color: #fff; animation: pulse-red 1s infinite; }
+    .priority-high { background: #ff4444; }
+    .priority-medium { background: #ffaa00; color: #000; }
+    .priority-low { background: #666; }
+    
+    /* Priority Dropdown */
+    .priority-select {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid #444;
+      color: #fff;
+      padding: 3px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      cursor: pointer;
+    }
+    .priority-select:focus { outline: none; border-color: #00d4ff; }
+    .priority-select option { background: #1a1a2e; }
+    
+    /* List View */
+    .list-container {
+      display: none;
+      padding: 20px 25px;
+    }
+    .list-container.active { display: block; }
+    .list-section {
+      margin-bottom: 25px;
+    }
+    .list-section h2 {
+      font-size: 14px;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #333;
+    }
+    .list-item {
+      display: flex;
+      align-items: center;
+      padding: 12px 15px;
+      background: rgba(30, 40, 70, 0.6);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      gap: 15px;
+      cursor: pointer;
+    }
+    .list-item:hover { background: rgba(30, 40, 70, 0.9); }
+    .list-status { font-size: 18px; }
+    .list-content { flex: 1; }
+    .list-title { font-weight: 600; margin-bottom: 3px; }
+    .list-meta { font-size: 11px; color: #666; }
+    .list-details {
+      display: none;
+      padding: 10px 0 0 33px;
+      font-size: 12px;
+      color: #aaa;
+    }
+    .list-details.expanded { display: block; }
+    
+    /* Empty state */
+    .empty-state {
+      color: #555;
+      text-align: center;
+      padding: 25px;
+      font-style: italic;
+      font-size: 13px;
+    }
+    
+    /* Footer */
+    .footer {
+      padding: 12px 25px;
+      text-align: center;
+      color: #555;
+      font-size: 11px;
+      border-top: 1px solid #333;
+      background: rgba(0,0,0,0.2);
+    }
+    .footer a { color: #00d4ff; text-decoration: none; }
+    
+    /* Toggle button */
+    .panel-toggle {
+      background: none;
+      border: 1px solid #444;
+      color: #888;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .panel-toggle:hover { border-color: #00d4ff; color: #00d4ff; }
+    
+    /* Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 200;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal {
+      background: #1a1a2e;
+      border-radius: 12px;
+      padding: 25px;
+      width: 90%;
+      max-width: 500px;
+      border: 1px solid #333;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    }
+    .modal h2 {
+      font-size: 18px;
+      margin-bottom: 20px;
+      color: #00d4ff;
+    }
+    .modal-field {
+      margin-bottom: 15px;
+    }
+    .modal-field label {
+      display: block;
+      font-size: 11px;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    .modal-field input,
+    .modal-field textarea,
+    .modal-field select {
+      width: 100%;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid #444;
+      color: #fff;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .modal-field input:focus,
+    .modal-field textarea:focus,
+    .modal-field select:focus {
+      outline: none;
+      border-color: #00d4ff;
+    }
+    .modal-field textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+    .modal-btn {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .modal-btn.primary {
+      background: linear-gradient(135deg, #00d4ff, #00ff88);
+      color: #000;
+    }
+    .modal-btn.primary:hover { transform: scale(1.05); }
+    .modal-btn.secondary {
+      background: rgba(255,255,255,0.1);
+      color: #888;
+    }
+    .modal-btn.secondary:hover { color: #fff; }
+    
+    /* Task Detail Modal */
+    .task-modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.8);
+      z-index: 250;
+      justify-content: center;
+      align-items: center;
+    }
+    .task-modal.active { display: flex; }
+    .task-modal-content {
+      background: #1a1a2e;
+      border-radius: 12px;
+      padding: 25px;
+      width: 90%;
+      max-width: 600px;
+      border: 1px solid #333;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+    .task-modal-close {
+      float: right;
+      font-size: 24px;
+      color: #666;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .task-modal-close:hover { color: #ff4444; }
+    .task-modal h2 {
+      font-size: 20px;
+      margin-bottom: 15px;
+      color: #fff;
+      padding-right: 30px;
+    }
+    .modal-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-bottom: 20px;
+      padding: 15px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 8px;
+    }
+    .modal-meta label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #888;
+    }
+    .modal-meta select,
+    .modal-meta input {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid #444;
+      color: #fff;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .modal-meta select:focus,
+    .modal-meta input:focus {
+      outline: none;
+      border-color: #00d4ff;
+    }
+    .modal-meta span {
+      font-size: 12px;
+      color: #666;
+    }
+    .modal-meta span span {
+      color: #aaa;
+    }
+    .modal-details {
+      margin-bottom: 20px;
+    }
+    .modal-details h3,
+    .modal-plan h3 {
+      font-size: 14px;
+      color: #00d4ff;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+    .modal-details textarea {
+      width: 100%;
+      min-height: 100px;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid #444;
+      color: #fff;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      resize: vertical;
+      font-family: inherit;
+    }
+    .modal-details textarea:focus {
+      outline: none;
+      border-color: #00d4ff;
+    }
+    .modal-plan {
+      margin-bottom: 20px;
+      padding: 15px;
+      background: rgba(155,89,182,0.1);
+      border: 1px solid rgba(155,89,182,0.3);
+      border-radius: 8px;
+    }
+    .modal-plan h3 {
+      color: #9b59b6;
+    }
+    .modal-plan h4 {
+      font-size: 12px;
+      color: #888;
+      margin: 10px 0 8px 0;
+    }
+    .modal-plan p {
+      font-size: 14px;
+      color: #ccc;
+      line-height: 1.5;
+    }
+    .modal-plan ol {
+      margin: 0;
+      padding-left: 20px;
+    }
+    .modal-plan ol li {
+      font-size: 13px;
+      color: #aaa;
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+    #modal-plan-questions {
+      margin-top: 10px;
+      padding: 10px;
+      background: rgba(255,170,0,0.1);
+      border-radius: 6px;
+      font-size: 13px;
+      color: #ffaa00;
+    }
+    #modal-plan-questions:empty { display: none; }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      margin-top: 20px;
+      padding-top: 15px;
+      border-top: 1px solid #333;
+    }
+    .modal-actions button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .btn-approve {
+      background: #00ff88;
+      color: #000;
+    }
+    .btn-approve:hover { background: #00cc6a; transform: scale(1.02); }
+    .btn-reject {
+      background: #ff4444;
+      color: #fff;
+    }
+    .btn-reject:hover { background: #cc3636; transform: scale(1.02); }
+    .btn-save {
+      background: #00d4ff;
+      color: #000;
+    }
+    .btn-save:hover { background: #00a8cc; transform: scale(1.02); }
+    .btn-delete {
+      background: #555;
+      color: #ccc;
+    }
+    .btn-delete:hover { background: #666; transform: scale(1.02); }
+    
+    /* Chat Widget */
+    .chat-toggle {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #00d4ff, #00ff88);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 4px 20px rgba(0, 212, 255, 0.4);
+      transition: all 0.3s ease;
+      z-index: 300;
+    }
+    .chat-toggle:hover {
+      transform: scale(1.1);
+      box-shadow: 0 6px 30px rgba(0, 212, 255, 0.6);
+    }
+    .chat-toggle.open {
+      background: #444;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    }
+    .chat-toggle.open:hover {
+      background: #555;
+    }
+    .chat-toggle .unread-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 20px;
+      height: 20px;
+      background: #ff4444;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: bold;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: pulse 2s infinite;
+    }
+    
+    .chat-panel {
+      position: fixed;
+      bottom: 96px;
+      right: 24px;
+      width: 380px;
+      height: 500px;
+      background: #1a1a2e;
+      border-radius: 16px;
+      border: 1px solid #333;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+      display: none;
+      flex-direction: column;
+      z-index: 299;
+      overflow: hidden;
+    }
+    .chat-panel.open {
+      display: flex;
+      animation: slideUp 0.3s ease;
+    }
+    @keyframes slideUp {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    .chat-header {
+      padding: 16px 20px;
+      background: rgba(0, 0, 0, 0.3);
+      border-bottom: 1px solid #333;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .chat-header-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #00d4ff, #00ff88);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+    .chat-header-info {
+      flex: 1;
+    }
+    .chat-header-title {
+      font-weight: 600;
+      font-size: 15px;
+      color: #fff;
+    }
+    .chat-header-status {
+      font-size: 11px;
+      color: #00ff88;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .chat-header-status .status-dot {
+      width: 6px;
+      height: 6px;
+      background: #00ff88;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+    
+    .chat-messages {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .chat-messages::-webkit-scrollbar {
+      width: 6px;
+    }
+    .chat-messages::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .chat-messages::-webkit-scrollbar-thumb {
+      background: #444;
+      border-radius: 3px;
+    }
+    
+    .chat-message {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      word-wrap: break-word;
+    }
+    .chat-message.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #00d4ff, #0099cc);
+      color: #000;
+      border-bottom-right-radius: 4px;
+    }
+    .chat-message.rook {
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.1);
+      color: #eee;
+      border-bottom-left-radius: 4px;
+    }
+    .chat-message .message-time {
+      font-size: 10px;
+      opacity: 0.7;
+      margin-top: 4px;
+    }
+    .chat-message.user .message-time {
+      text-align: right;
+    }
+    
+    .chat-empty {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #666;
+      text-align: center;
+      padding: 20px;
+    }
+    .chat-empty-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+    }
+    .chat-empty-text {
+      font-size: 14px;
+    }
+    .chat-empty-hint {
+      font-size: 12px;
+      color: #555;
+      margin-top: 8px;
+    }
+    
+    .chat-input-area {
+      padding: 16px;
+      background: rgba(0, 0, 0, 0.2);
+      border-top: 1px solid #333;
+    }
+    .chat-input-container {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    .chat-input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid #444;
+      color: #fff;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      resize: none;
+      min-height: 44px;
+      max-height: 120px;
+      font-family: inherit;
+    }
+    .chat-input:focus {
+      outline: none;
+      border-color: #00d4ff;
+    }
+    .chat-input::placeholder {
+      color: #666;
+    }
+    .chat-send {
+      width: 44px;
+      height: 44px;
+      background: linear-gradient(135deg, #00d4ff, #00ff88);
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      transition: all 0.2s;
+    }
+    .chat-send:hover {
+      transform: scale(1.05);
+    }
+    .chat-send:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+    
+    /* ===== MOBILE RESPONSIVE STYLES ===== */
+    
+    /* Mobile hamburger menu */
+    .hamburger {
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      cursor: pointer;
+      padding: 10px;
+      z-index: 150;
+    }
+    .hamburger span {
+      display: block;
+      width: 24px;
+      height: 3px;
+      background: #00d4ff;
+      border-radius: 2px;
+      transition: all 0.3s ease;
+    }
+    .hamburger.active span:nth-child(1) { transform: rotate(45deg) translate(6px, 6px); }
+    .hamburger.active span:nth-child(2) { opacity: 0; }
+    .hamburger.active span:nth-child(3) { transform: rotate(-45deg) translate(6px, -6px); }
+    
+    /* Mobile sidebar overlay */
+    .mobile-sidebar {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: -280px;
+      width: 280px;
+      height: 100vh;
+      background: linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%);
+      z-index: 200;
+      transition: left 0.3s ease;
+      padding: 70px 20px 20px;
+      overflow-y: auto;
+      border-right: 1px solid #333;
+    }
+    .mobile-sidebar.open { left: 0; }
+    .mobile-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 199;
+    }
+    .mobile-overlay.active { display: block; }
+    
+    /* Mobile sidebar menu items */
+    .mobile-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      color: #ccc;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 8px;
+    }
+    .mobile-nav-item:hover,
+    .mobile-nav-item.active {
+      background: rgba(0,212,255,0.15);
+      color: #00d4ff;
+    }
+    .mobile-nav-item i { width: 20px; text-align: center; }
+    .mobile-nav-count {
+      margin-left: auto;
+      background: rgba(255,255,255,0.1);
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+    }
+    
+    /* Mobile bottom action bar */
+    .bottom-action-bar {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(15,15,26,0.95);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid #333;
+      padding: 10px 15px;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+      z-index: 150;
+    }
+    .bottom-nav {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+    }
+    .bottom-nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      color: #666;
+      cursor: pointer;
+      padding: 8px 12px;
+      border-radius: 10px;
+      transition: all 0.2s;
+      min-width: 60px;
+    }
+    .bottom-nav-item:hover,
+    .bottom-nav-item.active {
+      color: #00d4ff;
+      background: rgba(0,212,255,0.1);
+    }
+    .bottom-nav-item i { font-size: 20px; }
+    .bottom-nav-item span { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .bottom-nav-badge {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 16px;
+      height: 16px;
+      background: #ff4444;
+      border-radius: 50%;
+      font-size: 10px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    /* Floating action button (FAB) */
+    .fab {
+      display: none;
+      position: fixed;
+      bottom: 80px;
+      right: 20px;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #00d4ff, #00ff88);
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(0,212,255,0.4);
+      z-index: 160;
+      transition: all 0.3s ease;
+    }
+    .fab:hover { transform: scale(1.1); }
+    .fab:active { transform: scale(0.95); }
+    .fab i { font-size: 24px; color: #000; }
+    
+    /* Pull to refresh indicator */
+    .pull-refresh {
+      display: none;
+      position: fixed;
+      top: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,212,255,0.9);
+      color: #000;
+      padding: 10px 20px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 180;
+      animation: slideDown 0.3s ease;
+    }
+    .pull-refresh.active { display: flex; align-items: center; gap: 8px; }
+    @keyframes slideDown {
+      from { transform: translateX(-50%) translateY(-20px); opacity: 0; }
+      to { transform: translateX(-50%) translateY(0); opacity: 1; }
+    }
+    
+    /* Mobile column swipe container */
+    .column-swipe-container {
+      display: none;
+    }
+    .swipe-indicator {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px;
+      background: rgba(0,0,0,0.3);
+    }
+    .swipe-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #444;
+      transition: all 0.2s;
+    }
+    .swipe-dot.active { background: #00d4ff; width: 20px; border-radius: 4px; }
+    
+    /* Mobile card styles - expandable */
+    .mobile-expand-btn {
+      display: none;
+      width: 100%;
+      padding: 8px;
+      margin-top: 8px;
+      background: rgba(255,255,255,0.05);
+      border: none;
+      color: #666;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .mobile-expand-btn:hover { background: rgba(255,255,255,0.1); color: #00d4ff; }
+    
+    /* ===== TABLET BREAKPOINT (768px) ===== */
+    @media (max-width: 768px) {
+      body {
+        overflow-x: hidden;
+        padding-bottom: 70px;
+      }
+      
+      /* Header adjustments */
+      .header {
+        padding: 10px 15px;
+        flex-wrap: wrap;
+      }
+      .header h1 { font-size: 18px; }
+      .hamburger { display: flex; }
+      .mobile-sidebar { display: block; }
+      
+      /* Hide desktop header items */
+      .add-task-btn,
+      .panel-toggle,
+      .view-toggle { display: none; }
+      
+      /* Show mobile elements */
+      .bottom-action-bar { display: block; }
+      .fab { display: flex; align-items: center; justify-content: center; }
+      
+      /* Stats bar scroll horizontal */
+      .stats-bar {
+        padding: 12px 15px;
+        gap: 15px;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+      }
+      .stat { min-width: 65px; }
+      .stat-value { font-size: 22px; }
+      .stat-label { font-size: 9px; }
+      
+      /* Quick panel as collapsible cards */
+      .quick-panel {
+        padding: 10px 15px;
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      .quick-card { padding: 12px; }
+      .quick-card h3 { font-size: 11px; }
+      
+      /* Column swipe view */
+      .main-layout {
+        display: none;
+      }
+      .column-swipe-container {
+        display: block;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+        scroll-behavior: smooth;
+      }
+      .column-swipe-inner {
+        display: flex;
+        width: max-content;
+      }
+      .column {
+        min-width: 100vw;
+        max-width: 100vw;
+        scroll-snap-align: start;
+        border-right: none;
+      }
+      .column-header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        padding: 10px 15px;
+      }
+      .column-body {
+        padding: 10px 15px;
+        min-height: calc(100vh - 300px);
+      }
+      
+      /* Task cards - touch friendly */
+      .task {
+        padding: 14px 16px;
+        margin-bottom: 10px;
+        border-radius: 12px;
+      }
+      .task-title { font-size: 15px; line-height: 1.4; }
+      .task-meta { font-size: 12px; padding-top: 8px; }
+      .task-delete {
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        margin: -10px -10px -10px 0;
+      }
+      .priority-select {
+        padding: 6px 10px;
+        font-size: 12px;
+        min-height: 36px;
+      }
+      .mobile-expand-btn { display: block; }
+      .task-details.expanded { margin-top: 12px; padding-top: 12px; }
+      
+      /* List view mobile */
+      .list-container { padding: 10px 15px; }
+      .list-item {
+        padding: 14px;
+        gap: 12px;
+      }
+      .list-title { font-size: 15px; }
+      
+      /* Modals fullscreen on mobile */
+      .modal { 
+        width: 100%;
+        max-width: 100%;
+        border-radius: 20px 20px 0 0;
+        margin-top: auto;
+        max-height: 90vh;
+        overflow-y: auto;
+      }
+      .modal-overlay {
+        align-items: flex-end;
+      }
+      .task-modal-content {
+        width: 100%;
+        max-width: 100%;
+        border-radius: 20px 20px 0 0;
+        margin-top: auto;
+        max-height: 95vh;
+      }
+      .modal-meta {
+        flex-direction: column;
+        gap: 10px;
+      }
+      .modal-meta label { width: 100%; }
+      .modal-meta input,
+      .modal-meta select { flex: 1; }
+      .modal-actions {
+        flex-direction: column;
+      }
+      .modal-actions button {
+        width: 100%;
+        padding: 14px;
+        font-size: 15px;
+      }
+      
+      /* Chat widget mobile */
+      .chat-toggle {
+        bottom: 80px;
+        right: auto;
+        left: 20px;
+      }
+      .chat-panel {
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: 100%;
+        border-radius: 0;
+        max-height: 100vh;
+      }
+      .chat-input { font-size: 16px; } /* Prevent iOS zoom */
+      
+      /* Footer */
+      .footer { display: none; }
+    }
+    
+    /* ===== IPHONE PRO MAX (430px) ===== */
+    @media (max-width: 430px) {
+      .header { padding: 8px 12px; }
+      .header h1 { font-size: 16px; gap: 8px; }
+      .live-badge { padding: 4px 10px; font-size: 11px; }
+      
+      .stats-bar { padding: 10px 12px; gap: 12px; }
+      .stat { min-width: 55px; }
+      .stat-value { font-size: 20px; }
+      
+      .quick-panel { padding: 8px 12px; }
+      .quick-card { padding: 10px; }
+      
+      .column-body { padding: 8px 12px; }
+      .task { padding: 12px 14px; }
+      .task-title { font-size: 14px; }
+      
+      .bottom-nav-item { min-width: 50px; padding: 6px 8px; }
+      .bottom-nav-item i { font-size: 18px; }
+      .bottom-nav-item span { font-size: 9px; }
+      
+      .fab { 
+        width: 52px; 
+        height: 52px; 
+        bottom: 75px;
+        right: 15px;
+      }
+      .fab i { font-size: 22px; }
+    }
+    
+    /* ===== DESKTOP+ (1024px) ===== */
+    @media (min-width: 1024px) {
+      .main-layout { display: flex !important; }
+      .column-swipe-container { display: none !important; }
+    }
+    
+    /* Safe area padding for notched devices */
+    @supports (padding: env(safe-area-inset-bottom)) {
+      .bottom-action-bar {
+        padding-bottom: calc(10px + env(safe-area-inset-bottom));
+      }
+      .chat-panel {
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Mobile Sidebar Overlay -->
+  <div class="mobile-overlay" id="mobileOverlay" onclick="closeMobileSidebar()"></div>
+  
+  <!-- Mobile Sidebar -->
+  <nav class="mobile-sidebar" id="mobileSidebar">
+    <div class="mobile-nav-item active" onclick="mobileNavTo('pending')">
+      <i class="fas fa-hourglass-half icon-warning"></i>
+      <span>Pending</span>
+      <span class="mobile-nav-count" id="mobile-count-pending">0</span>
+    </div>
+    <div class="mobile-nav-item" onclick="mobileNavTo('backlog')">
+      <i class="fas fa-inbox"></i>
+      <span>Backlog</span>
+      <span class="mobile-nav-count" id="mobile-count-backlog">0</span>
+    </div>
+    <div class="mobile-nav-item" onclick="mobileNavTo('queue')">
+      <i class="fas fa-clipboard-list icon-warning"></i>
+      <span>Queue</span>
+      <span class="mobile-nav-count" id="mobile-count-queue">0</span>
+    </div>
+    <div class="mobile-nav-item" onclick="mobileNavTo('rook')">
+      <i class="fas fa-crosshairs icon-success"></i>
+      <span>Rook/Boss</span>
+      <span class="mobile-nav-count" id="mobile-count-rook">0</span>
+    </div>
+    <div class="mobile-nav-item" onclick="mobileNavTo('planning')">
+      <i class="fas fa-clipboard-check" style="color:#9b59b6;"></i>
+      <span>Planning</span>
+      <span class="mobile-nav-count" id="mobile-count-planning">0</span>
+    </div>
+    <div class="mobile-nav-item" onclick="mobileNavTo('agents')">
+      <i class="fas fa-robot icon-primary"></i>
+      <span>Sub-Agents</span>
+      <span class="mobile-nav-count" id="mobile-count-agents">0/8</span>
+    </div>
+    <div class="mobile-nav-item" onclick="mobileNavTo('done')">
+      <i class="fas fa-check-circle" style="color:#666;"></i>
+      <span>Done</span>
+      <span class="mobile-nav-count" id="mobile-count-done">0</span>
+    </div>
+    <hr style="border-color:#333; margin:15px 0;">
+    <div class="mobile-nav-item" onclick="togglePanel(); closeMobileSidebar();">
+      <i class="fas fa-bolt icon-primary"></i>
+      <span>Toggle Quick View</span>
+    </div>
+    <div class="mobile-nav-item" onclick="setViewMobile('list')">
+      <i class="fas fa-list"></i>
+      <span>List View</span>
+    </div>
+    <div class="mobile-nav-item" onclick="setViewMobile('kanban')">
+      <i class="fas fa-columns"></i>
+      <span>Kanban View</span>
+    </div>
+  </nav>
+  
+  <!-- Pull to Refresh Indicator -->
+  <div class="pull-refresh" id="pullRefresh">
+    <i class="fas fa-sync-alt fa-spin"></i>
+    <span>Refreshing...</span>
+  </div>
+  
+  <div class="header">
+    <!-- Hamburger Menu -->
+    <div class="hamburger" id="hamburger" onclick="toggleMobileSidebar()">
+      <span></span>
+      <span></span>
+      <span></span>
+    </div>
+    <h1><i class="fas fa-robot icon-primary"></i> <span>RookOS</span></h1>
+    <div class="header-right">
+      <button class="add-task-btn" onclick="openAddTaskModal()">
+        <span>+</span> Add Task
+      </button>
+      <button class="panel-toggle" onclick="togglePanel()"><i class="fas fa-bolt icon-primary"></i> Quick View</button>
+      <div class="view-toggle">
+        <button class="view-btn active" onclick="setView('kanban')">Kanban</button>
+        <button class="view-btn" onclick="setView('list')">List</button>
+      </div>
+      <div class="live-badge" id="sync-badge">
+        <div class="live-dot"></div>
+        <span>SYNCED</span>
+      </div>
+      <span style="color:#555; font-size:12px;" id="timestamp"></span>
+    </div>
+  </div>
+  
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-value" style="color:#ffa500;" id="stat-pending">0</div>
+      <div class="stat-label">Pending</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="stat-backlog">0</div>
+      <div class="stat-label">Backlog</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" style="color:#ffaa00;" id="stat-queue">0</div>
+      <div class="stat-label">Queue</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" style="color:#00ff88;" id="stat-rook">0</div>
+      <div class="stat-label">Rook/Boss</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" style="color:#9b59b6;" id="stat-planning">0</div>
+      <div class="stat-label">Planning</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" style="color:#00d4ff;" id="stat-agents">0/8</div>
+      <div class="stat-label">Sub-Agents</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" style="color:#666;" id="stat-done">0</div>
+      <div class="stat-label">Done</div>
+    </div>
+    <div class="stat" style="margin-left:auto;">
+      <div class="stat-value" style="color:#ff4444;" id="stat-critical">0</div>
+      <div class="stat-label"><i class="fas fa-circle" style="color:#ff4444"></i> Critical</div>
+    </div>
+  </div>
+  
+  <!-- Quick Status Panel -->
+  <div class="quick-panel" id="quickPanel">
+    <div class="quick-card">
+      <h3><i class="fas fa-crosshairs icon-success"></i> Rook/Boss Status</h3>
+      <div class="quick-content">
+        <strong>ACTIVE</strong> — <span id="rook-task">Ready for tasks</span>
+      </div>
+      <div class="quick-meta" id="rook-meta">Session: main</div>
+    </div>
+    
+    <div class="quick-card agents">
+      <h3><i class="fas fa-robot icon-primary"></i> Sub-Agents (<span id="agents-count">0</span>/8)</h3>
+      <div class="quick-content" id="agents-status" style="color:#00ff88;">
+        <i class="fas fa-check-circle icon-success"></i> Ready — 8 slots available
+      </div>
+      <div class="quick-meta" id="agents-meta">Spawn sub-agents for parallel work</div>
+    </div>
+    
+    <div class="quick-card alerts">
+      <h3><i class="fas fa-circle" style="color:#ff4444"></i> Critical Alerts</h3>
+      <div id="alerts-container">
+        <div class="empty-state">No critical alerts</div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- KANBAN VIEW -->
+  <div class="main-layout" id="kanbanView">
+    <!-- PENDING APPROVAL Column -->
+    <div class="column col-pending">
+      <div class="column-header">
+        <div class="column-title"><i class="fas fa-hourglass-half"></i> Pending Approval</div>
+        <div class="column-count" id="count-pending">0</div>
+      </div>
+      <div class="column-body" id="col-pending">
+        <div class="empty-state">No pending tasks</div>
+      </div>
+    </div>
+    
+    <!-- BACKLOG Column -->
+    <div class="column col-unassigned">
+      <div class="column-header">
+        <div class="column-title"><i class="fas fa-inbox"></i> Backlog</div>
+        <div class="column-count" id="count-backlog">0</div>
+      </div>
+      <div class="column-body" id="col-backlog">
+        <div class="empty-state">Loading tasks...</div>
+      </div>
+    </div>
+    
+    <!-- QUEUE Column -->
+    <div class="column col-queue">
+      <div class="column-header">
+        <div class="column-title"><i class="fas fa-clipboard-list"></i> Queue</div>
+        <div class="column-count" id="count-queue">0</div>
+      </div>
+      <div class="column-body" id="col-queue">
+        <div class="empty-state">Queue is empty</div>
+      </div>
+    </div>
+    
+    <!-- ROOK/BOSS Column -->
+    <div class="column col-rook">
+      <div class="column-header">
+        <div class="column-title"><i class="fas fa-crosshairs"></i> Rook/Boss</div>
+        <div class="column-count" id="count-rook">0</div>
+      </div>
+      <div class="column-body" id="col-rook">
+        <div class="empty-state">No active task</div>
+      </div>
+    </div>
+    
+    <!-- PLANNING Column -->
+    <div class="column col-planning">
+      <div class="column-header">
+        <div class="column-title"><i class="fas fa-clipboard-check"></i> Planning</div>
+        <div class="column-count" id="count-planning">0</div>
+      </div>
+      <div class="column-body" id="col-planning">
+        <div class="empty-state">No tasks in planning</div>
+      </div>
+    </div>
+    
+    <!-- SUB-AGENTS Column -->
+    <div class="column col-agents">
+      <div class="column-header">
+        <div class="column-title"><i class="fas fa-robot"></i> Sub-Agents</div>
+        <div class="column-count" id="count-agents">0/8</div>
+      </div>
+      <div class="column-body" id="col-agents">
+        <div class="empty-state" id="agents-empty">
+          <i class="fas fa-check-circle icon-success"></i> Ready to spawn<br>
+          <small style="color:#00ff88;">8 slots available</small>
+        </div>
+      </div>
+    </div>
+    
+    <!-- DONE Column -->
+    <div class="column col-done">
+      <div class="column-header">
+        <div class="column-title"><i class="fas fa-check-circle"></i> Done</div>
+        <div class="column-count" id="count-done">0</div>
+      </div>
+      <div class="column-body" id="col-done">
+        <div class="empty-state">Nothing completed yet</div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- MOBILE COLUMN SWIPE VIEW -->
+  <div class="column-swipe-container" id="mobileSwipeView">
+    <div class="swipe-indicator" id="swipeIndicator">
+      <div class="swipe-dot active" data-col="0"></div>
+      <div class="swipe-dot" data-col="1"></div>
+      <div class="swipe-dot" data-col="2"></div>
+      <div class="swipe-dot" data-col="3"></div>
+      <div class="swipe-dot" data-col="4"></div>
+      <div class="swipe-dot" data-col="5"></div>
+      <div class="swipe-dot" data-col="6"></div>
+    </div>
+    <div class="column-swipe-inner" id="mobileColumns">
+      <!-- Columns cloned here for mobile swipe -->
+    </div>
+  </div>
+  
+  <!-- LIST VIEW -->
+  <div class="list-container" id="listView">
+    <div id="list-content">
+      <div class="empty-state">Loading tasks...</div>
+    </div>
+  </div>
+  
+  <div class="footer">
+    Auto-refreshes every 30s • Drag tasks between columns • Click tasks to expand details •
+    <span id="footer-time"></span>
+  </div>
+  
+  <!-- Chat Widget -->
+  <button class="chat-toggle" id="chatToggle" onclick="toggleChat()" title="Chat with Rook">
+    <i id="chatToggleIcon" class="fas fa-comment"></i>
+  </button>
+  
+  <div class="chat-panel" id="chatPanel">
+    <div class="chat-header">
+      <div class="chat-header-icon">♜</div>
+      <div class="chat-header-info">
+        <div class="chat-header-title">Chat with Rook</div>
+        <div class="chat-header-status">
+          <span class="status-dot"></span>
+          <span>Online</span>
+        </div>
+      </div>
+    </div>
+    
+    <div class="chat-messages" id="chatMessages">
+      <div class="chat-empty">
+        <div class="chat-empty-icon">♜</div>
+        <div class="chat-empty-text">Send a message to Rook</div>
+        <div class="chat-empty-hint">Messages are saved for Rook to respond to</div>
+      </div>
+    </div>
+    
+    <div class="chat-input-area">
+      <div class="chat-input-container">
+        <textarea class="chat-input" id="chatInput" placeholder="Type a message..." rows="1"></textarea>
+        <button class="chat-send" id="chatSend" onclick="sendChatMessage()"><i class="fas fa-paper-plane"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Task Modal -->
+  <div class="modal-overlay" id="addTaskModal">
+    <div class="modal">
+      <h2><i class="fas fa-plus-circle icon-primary"></i> Add New Task</h2>
+      <div class="modal-field">
+        <label>Task Title</label>
+        <input type="text" id="new-task-title" placeholder="What needs to be done?">
+      </div>
+      <div class="modal-field">
+        <label>Details (optional)</label>
+        <textarea id="new-task-details" placeholder="Additional context or notes..."></textarea>
+      </div>
+      <div class="modal-field">
+        <label>Priority</label>
+        <select id="new-task-priority">
+          <option value="medium">Medium</option>
+          <option value="critical">Critical</option>
+          <option value="high">High</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+      <div class="modal-field">
+        <label>Owner</label>
+        <input type="text" id="new-task-owner" placeholder="Who's responsible?">
+      </div>
+      <div class="modal-field">
+        <label>Initial Status</label>
+        <select id="new-task-status">
+          <option value="pending">Pending Approval</option>
+          <option value="approved">Backlog (Approved)</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="modal-btn secondary" onclick="closeAddTaskModal()">Cancel</button>
+        <button class="modal-btn primary" onclick="addNewTask()">Add Task</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Task Detail Modal -->
+  <div id="taskModal" class="task-modal">
+    <div class="task-modal-content">
+      <span class="task-modal-close" onclick="closeTaskModal()">&times;</span>
+      <h2 id="modal-title">Task Title</h2>
+      <div class="modal-meta">
+        <label>Priority: 
+          <select id="modal-priority">
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </label>
+        <label>Owner: <input id="modal-owner" type="text" placeholder="Assignee"/></label>
+        <span>Source: <span id="modal-source">—</span></span>
+        <span>Created: <span id="modal-created">—</span></span>
+      </div>
+      <div class="modal-details">
+        <h3>Details</h3>
+        <textarea id="modal-details-text" placeholder="Task details and notes..."></textarea>
+      </div>
+      <div class="modal-plan" id="modal-plan-section" style="display:none;">
+        <h3>Rook's Plan</h3>
+        <p id="modal-plan-summary"></p>
+        <h4>Steps:</h4>
+        <ol id="modal-plan-steps"></ol>
+        <div id="modal-plan-questions"></div>
+        <p style="font-size:12px;color:#888;margin-top:10px;">
+          Estimated: <span id="modal-plan-estimate">—</span> | 
+          Sub-agents: <span id="modal-plan-agents">—</span>
+        </p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-approve" onclick="approveTask()">Approve & Execute</button>
+        <button class="btn-reject" onclick="rejectTask()">Reject</button>
+        <button class="btn-save" onclick="saveTask()">Save Changes</button>
+        <button class="btn-delete" onclick="deleteTaskFromModal()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Action Bar -->
+  <div class="bottom-action-bar" id="bottomBar">
+    <div class="bottom-nav">
+      <div class="bottom-nav-item active" onclick="mobileNavTo('pending')" data-col="pending" style="position:relative;">
+        <i class="fas fa-hourglass-half"></i>
+        <span>Pending</span>
+        <span class="bottom-nav-badge" id="bottom-badge-pending" style="display:none;">0</span>
+      </div>
+      <div class="bottom-nav-item" onclick="mobileNavTo('rook')" data-col="rook">
+        <i class="fas fa-crosshairs"></i>
+        <span>Active</span>
+      </div>
+      <div class="bottom-nav-item" onclick="mobileNavTo('agents')" data-col="agents" style="position:relative;">
+        <i class="fas fa-robot"></i>
+        <span>Agents</span>
+        <span class="bottom-nav-badge" id="bottom-badge-agents" style="display:none;">0</span>
+      </div>
+      <div class="bottom-nav-item" onclick="toggleChat()">
+        <i class="fas fa-comment"></i>
+        <span>Chat</span>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Floating Action Button (Add Task) -->
+  <button class="fab" id="fabAddTask" onclick="openAddTaskModal()" title="Add Task">
+    <i class="fas fa-plus"></i>
+  </button>
+
+  <!-- Sub-Agent Detail Modal -->
+  <div id="subagentModal" class="task-modal">
+    <div class="task-modal-content">
+      <span class="task-modal-close" onclick="closeSubagentModal()">&times;</span>
+      <h2 id="subagent-modal-title">Sub-Agent</h2>
+      <div class="modal-meta" id="subagent-modal-meta">
+        <span>Status: <span id="subagent-status" style="color:#00d4ff;font-weight:bold;">RUNNING</span></span>
+        <span>Progress: <span id="subagent-progress">0%</span></span>
+        <span>Started: <span id="subagent-started">—</span></span>
+        <span>Updated: <span id="subagent-updated">—</span></span>
+      </div>
+      <div class="modal-details" style="display:block;">
+        <h3>Steps</h3>
+        <ol id="subagent-steps" style="margin:0;padding-left:20px;"></ol>
+      </div>
+      <div class="agent-progress-bar" style="margin:20px 0;">
+        <div class="agent-progress-fill" id="subagent-progress-bar" style="width:0%"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-reject" onclick="cancelSubagent()">Cancel Sub-Agent</button>
+        <button class="modal-btn secondary" onclick="closeSubagentModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Global state
+    let tasksData = { tasks: [], archived: [] };
+    const TASKS_URL = './tasks.json';
+    const STATE_URL = './state.json';
+    
+    // Status to column mapping
+    const STATUS_COLUMNS = {
+      'pending': 'col-pending',
+      'approved': 'col-backlog',
+      'backlog': 'col-backlog',
+      'queue': 'col-queue',
+      'active': 'col-rook',
+      'rook': 'col-rook',
+      'planning': 'col-planning',
+      'subagent': 'col-agents',
+      'done': 'col-done',
+      'completed': 'col-done'
+    };
+    
+    // Column to status mapping (for drag-drop)
+    const COLUMN_STATUS = {
+      'col-pending': 'pending',
+      'col-backlog': 'approved',
+      'col-queue': 'queue',
+      'col-rook': 'active',
+      'col-planning': 'planning',
+      'col-agents': 'subagent',
+      'col-done': 'done'
+    };
+    
+    // Task plans cache
+    let taskPlansData = {};
+    const TASK_PLANS_URL = './task-plans.json';
+    
+    // Current modal task ID
+    let currentModalTaskId = null;
+    
+    // Load tasks from JSON
+    async function loadTasks() {
+      try {
+        // Load task plans first (or in parallel)
+        await loadTaskPlans();
+        
+        const resp = await fetch(TASKS_URL + '?t=' + Date.now());
+        if (resp.ok) {
+          tasksData = await resp.json();
+          renderTasks();
+          updateStats();
+          updateAlerts();
+        }
+      } catch (e) {
+        console.error('Failed to load tasks:', e);
+      }
+    }
+    
+    // Render tasks to columns
+    function renderTasks() {
+      // Clear all columns
+      const columns = ['col-pending', 'col-backlog', 'col-queue', 'col-rook', 'col-planning', 'col-agents', 'col-done'];
+      columns.forEach(col => {
+        const el = document.getElementById(col);
+        if (col !== 'col-agents') {
+          el.innerHTML = '';
+        }
+      });
+      
+      // Group tasks by status
+      const grouped = {};
+      columns.forEach(col => grouped[col] = []);
+      
+      tasksData.tasks.forEach(task => {
+        const col = STATUS_COLUMNS[task.status] || 'col-backlog';
+        grouped[col].push(task);
+      });
+      
+      // Render each column
+      columns.forEach(col => {
+        if (col === 'col-agents') return; // Handled separately by state.json
+        
+        const el = document.getElementById(col);
+        const tasks = grouped[col];
+        
+        if (tasks.length === 0) {
+          el.innerHTML = '<div class="empty-state">' + getEmptyMessage(col) + '</div>';
+        } else {
+          el.innerHTML = tasks.map(task => renderTaskCard(task)).join('');
+          setupTaskListeners(el);
+        }
+      });
+      
+      updateColumnCounts();
+      renderListView();
+    }
+    
+    function getEmptyMessage(col) {
+      const messages = {
+        'col-pending': 'No pending tasks',
+        'col-backlog': 'Backlog is empty',
+        'col-queue': 'Queue is empty',
+        'col-rook': 'No active task',
+        'col-planning': 'No tasks in planning',
+        'col-done': 'Nothing completed yet'
+      };
+      return messages[col] || 'No tasks';
+    }
+    
+    // Render a single task card
+    function renderTaskCard(task) {
+      const priorityClass = `priority-${task.priority || 'medium'}`;
+      const priorityLabel = (task.priority || 'medium').toUpperCase();
+      const isPending = task.status === 'pending';
+      const isActive = task.status === 'active' || task.status === 'rook';
+      const isPlanning = task.status === 'planning';
+      const hasPlan = taskPlansData[task.id] && taskPlansData[task.id].plan ? true : false;
+      
+      let taskStyle = '';
+      if (isPending) taskStyle = 'border-color: #ffa500; background: rgba(255,165,0,0.1);';
+      else if (isActive) taskStyle = 'border-color: #00ff88; background: rgba(0,255,136,0.1);';
+      else if (isPlanning) taskStyle = 'border-color: #9b59b6; background: rgba(155,89,182,0.1);';
+      
+      return `
+        <div class="task ${isPending ? 'pending-task' : ''}" 
+             draggable="true" 
+             data-task-id="${task.id}"
+             onclick="openTaskModal('${task.id}')"
+             style="${taskStyle}">
+          <div class="task-header">
+            <div class="task-title">
+              ${task.priority === 'critical' ? '<i class="fas fa-circle" style="color:#ff4444;margin-right:4px;"></i>' : ''}
+              ${hasPlan ? '<i class="fas fa-clipboard-check" style="color:#9b59b6;margin-right:4px;" title="Has plan"></i>' : ''}
+              ${task.title}
+            </div>
+            <button class="task-delete" onclick="event.stopPropagation(); deleteTask('${task.id}')" title="Archive task">×</button>
+          </div>
+          <div class="task-meta">
+            <span class="task-owner">${task.owner || 'Unassigned'}</span>
+            <select class="priority-select" onclick="event.stopPropagation()" onchange="changePriority('${task.id}', this.value)">
+              <option value="critical" ${task.priority === 'critical' ? 'selected' : ''}>Critical</option>
+              <option value="high" ${task.priority === 'high' ? 'selected' : ''}>High</option>
+              <option value="medium" ${task.priority === 'medium' ? 'selected' : ''}>Medium</option>
+              <option value="low" ${task.priority === 'low' ? 'selected' : ''}>Low</option>
+            </select>
+          </div>
+        </div>
+      `;
+    }
+    
+    // Load task plans from JSON
+    async function loadTaskPlans() {
+      try {
+        const resp = await fetch(TASK_PLANS_URL + '?t=' + Date.now());
+        if (resp.ok) {
+          const data = await resp.json();
+          // Convert plans array to map indexed by taskId
+          taskPlansData = {};
+          if (data.plans && Array.isArray(data.plans)) {
+            data.plans.forEach(planEntry => {
+              if (planEntry.taskId) {
+                taskPlansData[planEntry.taskId] = planEntry;
+              }
+            });
+          }
+        }
+      } catch (e) {
+        // task-plans.json may not exist yet
+        taskPlansData = {};
+      }
+    }
+    
+    // Open task detail modal
+    function openTaskModal(taskId) {
+      const task = tasksData.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      
+      currentModalTaskId = taskId;
+      
+      // Fill in task data
+      document.getElementById('modal-title').textContent = task.title;
+      document.getElementById('modal-priority').value = task.priority || 'medium';
+      document.getElementById('modal-owner').value = task.owner || '';
+      document.getElementById('modal-source').textContent = task.source || '—';
+      document.getElementById('modal-created').textContent = task.createdAt ? 
+        new Date(task.createdAt).toLocaleString() : '—';
+      document.getElementById('modal-details-text').value = task.details || '';
+      
+      // Check for plan
+      const planEntry = taskPlansData[taskId];
+      const planSection = document.getElementById('modal-plan-section');
+      
+      if (planEntry && planEntry.plan) {
+        const plan = planEntry.plan;
+        planSection.style.display = 'block';
+        document.getElementById('modal-plan-summary').textContent = plan.summary || '';
+        
+        const stepsEl = document.getElementById('modal-plan-steps');
+        if (plan.steps && plan.steps.length > 0) {
+          stepsEl.innerHTML = plan.steps.map(s => `<li>${escapeHtml(s)}</li>`).join('');
+        } else {
+          stepsEl.innerHTML = '<li>No steps defined</li>';
+        }
+        
+        const questionsEl = document.getElementById('modal-plan-questions');
+        if (plan.questions && plan.questions.length > 0) {
+          questionsEl.innerHTML = '<strong>Questions:</strong><ul>' + 
+            plan.questions.map(q => `<li>${escapeHtml(q)}</li>`).join('') + '</ul>';
+        } else {
+          questionsEl.innerHTML = '';
+        }
+        
+        document.getElementById('modal-plan-estimate').textContent = plan.estimated_time || '—';
+        document.getElementById('modal-plan-agents').textContent = plan.subagents_needed || '—';
+      } else {
+        planSection.style.display = 'none';
+      }
+      
+      // Show modal
+      document.getElementById('taskModal').classList.add('active');
+    }
+    
+    // Close task modal
+    function closeTaskModal() {
+      document.getElementById('taskModal').classList.remove('active');
+      currentModalTaskId = null;
+    }
+    
+    // Approve task and send to execution
+    async function approveTask() {
+      if (!currentModalTaskId) return;
+      
+      const task = tasksData.tasks.find(t => t.id === currentModalTaskId);
+      if (!task) return;
+      
+      // Update task status to approved
+      task.status = 'approved';
+      task.priority = document.getElementById('modal-priority').value;
+      task.owner = document.getElementById('modal-owner').value || task.owner;
+      task.details = document.getElementById('modal-details-text').value;
+      task.approvedAt = new Date().toISOString();
+      
+      // Save task changes
+      await saveTasks();
+      
+      // Add to Rook inbox for execution
+      await addToRookInbox(task);
+      
+      closeTaskModal();
+      renderTasks();
+      showNotification('Task approved and sent to Rook', 'success');
+    }
+    
+    // Reject task (move back to backlog)
+    async function rejectTask() {
+      if (!currentModalTaskId) return;
+      
+      const task = tasksData.tasks.find(t => t.id === currentModalTaskId);
+      if (!task) return;
+      
+      task.status = 'approved'; // Move to backlog
+      task.rejectedAt = new Date().toISOString();
+      
+      await saveTasks();
+      closeTaskModal();
+      renderTasks();
+      showNotification('Task moved back to backlog', 'info');
+    }
+    
+    // Save task changes from modal
+    async function saveTask() {
+      if (!currentModalTaskId) return;
+      
+      const task = tasksData.tasks.find(t => t.id === currentModalTaskId);
+      if (!task) return;
+      
+      task.priority = document.getElementById('modal-priority').value;
+      task.owner = document.getElementById('modal-owner').value || task.owner;
+      task.details = document.getElementById('modal-details-text').value;
+      task.updatedAt = new Date().toISOString();
+      
+      await saveTasks();
+      closeTaskModal();
+      renderTasks();
+      showNotification('Task saved', 'success');
+    }
+    
+    // Delete task from modal
+    function deleteTaskFromModal() {
+      if (!currentModalTaskId) return;
+      
+      if (confirm('Archive this task?')) {
+        deleteTask(currentModalTaskId);
+        closeTaskModal();
+      }
+    }
+    
+    // Close modal on overlay click
+    document.getElementById('taskModal').addEventListener('click', (e) => {
+      if (e.target.id === 'taskModal') {
+        closeTaskModal();
+      }
+    });
+    
+    // Sub-agent modal state
+    let currentSubagentData = null;
+    
+    // Open sub-agent detail modal
+    function openSubagentModal(agentDataStr) {
+      try {
+        const agent = typeof agentDataStr === 'string' ? JSON.parse(agentDataStr) : agentDataStr;
+        currentSubagentData = agent;
+        
+        // Fill in sub-agent data
+        document.getElementById('subagent-modal-title').textContent = agent.task || agent.label || 'Sub-Agent';
+        document.getElementById('subagent-status').textContent = agent.status || 'RUNNING';
+        document.getElementById('subagent-status').style.color = agent.status === 'DONE' ? '#00ff88' : '#00d4ff';
+        document.getElementById('subagent-progress').textContent = agent.progress || '0%';
+        document.getElementById('subagent-started').textContent = agent.startedAt || '—';
+        document.getElementById('subagent-updated').textContent = agent.lastUpdate || '—';
+        
+        // Populate steps
+        const stepsEl = document.getElementById('subagent-steps');
+        const steps = agent.steps || [];
+        if (steps.length > 0) {
+          stepsEl.innerHTML = steps.map(s => `<li style="margin-bottom:6px;color:#aaa;">${escapeHtml(s)}</li>`).join('');
+        } else {
+          stepsEl.innerHTML = '<li style="color:#666;">No steps reported</li>';
+        }
+        
+        // Update progress bar
+        const progressNum = parseInt(agent.progress) || 0;
+        document.getElementById('subagent-progress-bar').style.width = progressNum + '%';
+        
+        // Show modal
+        document.getElementById('subagentModal').classList.add('active');
+      } catch (e) {
+        console.error('Failed to open sub-agent modal:', e);
+      }
+    }
+    
+    // Close sub-agent modal
+    function closeSubagentModal() {
+      document.getElementById('subagentModal').classList.remove('active');
+      currentSubagentData = null;
+    }
+    
+    // Cancel sub-agent (placeholder - would need gateway integration)
+    function cancelSubagent() {
+      if (!currentSubagentData) return;
+      
+      if (confirm('Cancel this sub-agent? This will stop its execution.')) {
+        // Would send cancel command via gateway
+        showNotification('Sub-agent cancel requested', 'info');
+        closeSubagentModal();
+      }
+    }
+    
+    // Close sub-agent modal on overlay click
+    document.getElementById('subagentModal').addEventListener('click', (e) => {
+      if (e.target.id === 'subagentModal') {
+        closeSubagentModal();
+      }
+    });
+    
+    // Delete task (move to archived)
+    function deleteTask(taskId) {
+      const taskIndex = tasksData.tasks.findIndex(t => t.id === taskId);
+      if (taskIndex === -1) return;
+      
+      const task = tasksData.tasks[taskIndex];
+      task.archivedAt = new Date().toISOString();
+      tasksData.archived = tasksData.archived || [];
+      tasksData.archived.push(task);
+      tasksData.tasks.splice(taskIndex, 1);
+      
+      // Save and re-render
+      saveTasks();
+      renderTasks();
+    }
+    
+    // Change priority
+    function changePriority(taskId, newPriority) {
+      const task = tasksData.tasks.find(t => t.id === taskId);
+      if (task) {
+        task.priority = newPriority;
+        saveTasks();
+        updateStats();
+        updateAlerts();
+      }
+    }
+    
+    // Save tasks (creates a request that would need server handling)
+    async function saveTasks() {
+      tasksData.lastUpdated = new Date().toISOString();
+      
+      try {
+        // Try to save via PUT (requires server support)
+        await fetch(TASKS_URL, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(tasksData, null, 2)
+        });
+      } catch (e) {
+        // If server doesn't support PUT, log to console for manual update
+        console.log('Tasks updated (save to tasks.json):', JSON.stringify(tasksData, null, 2));
+      }
+    }
+    
+    // Add task to Rook's inbox for processing
+    async function addToRookInbox(task) {
+      const inboxUrl = './rook-inbox.json';
+      
+      try {
+        // First, fetch current inbox
+        const resp = await fetch(inboxUrl + '?t=' + Date.now());
+        let inbox = { version: 1, pendingTasks: [], lastChecked: null };
+        if (resp.ok) {
+          inbox = await resp.json();
+        }
+        
+        // Add task to pending list (avoid duplicates)
+        if (!inbox.pendingTasks.find(t => t.id === task.id)) {
+          inbox.pendingTasks.push({
+            id: task.id,
+            title: task.title,
+            details: task.details,
+            priority: task.priority,
+            assignedAt: new Date().toISOString()
+          });
+        }
+        
+        // Try to save inbox
+        await fetch(inboxUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(inbox, null, 2)
+        });
+        
+        // Show notification
+        showNotification('Task sent to Rook/Boss: ' + task.title, 'success');
+        
+      } catch (e) {
+        console.log('Rook inbox update (manual):', task);
+        showNotification('Task queued for Rook (check in 5 min)', 'info');
+      }
+    }
+    
+    // Simple notification toast
+    function showNotification(message, type = 'info') {
+      const toast = document.createElement('div');
+      toast.style.cssText = `
+        position: fixed; bottom: 20px; right: 20px; 
+        padding: 12px 20px; border-radius: 8px; 
+        background: ${type === 'success' ? '#00ff88' : '#00d4ff'}; 
+        color: #000; font-weight: 600; z-index: 9999;
+        animation: slideIn 0.3s ease;
+      `;
+      toast.textContent = message;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+    
+    // Setup drag listeners for task cards
+    function setupTaskListeners(container) {
+      container.querySelectorAll('.task').forEach(task => {
+        task.addEventListener('dragstart', (e) => {
+          task.classList.add('dragging');
+          e.dataTransfer.setData('text/plain', task.dataset.taskId);
+        });
+        task.addEventListener('dragend', () => {
+          task.classList.remove('dragging');
+        });
+      });
+    }
+    
+    // Update column counts
+    function updateColumnCounts() {
+      const counts = {
+        'pending': 0,
+        'backlog': 0,
+        'queue': 0,
+        'rook': 0,
+        'planning': 0,
+        'done': 0
+      };
+      
+      tasksData.tasks.forEach(task => {
+        const col = STATUS_COLUMNS[task.status] || 'col-backlog';
+        if (col === 'col-pending') counts.pending++;
+        else if (col === 'col-backlog') counts.backlog++;
+        else if (col === 'col-queue') counts.queue++;
+        else if (col === 'col-rook') counts.rook++;
+        else if (col === 'col-planning') counts.planning++;
+        else if (col === 'col-done') counts.done++;
+      });
+      
+      document.getElementById('count-pending').textContent = counts.pending;
+      document.getElementById('count-backlog').textContent = counts.backlog;
+      document.getElementById('count-queue').textContent = counts.queue;
+      document.getElementById('count-rook').textContent = counts.rook;
+      document.getElementById('count-planning').textContent = counts.planning;
+      document.getElementById('count-done').textContent = counts.done;
+    }
+    
+    // Update stats bar
+    function updateStats() {
+      const stats = {
+        pending: 0,
+        backlog: 0,
+        queue: 0,
+        rook: 0,
+        planning: 0,
+        done: 0,
+        critical: 0
+      };
+      
+      tasksData.tasks.forEach(task => {
+        const col = STATUS_COLUMNS[task.status] || 'col-backlog';
+        if (col === 'col-pending') stats.pending++;
+        else if (col === 'col-backlog') stats.backlog++;
+        else if (col === 'col-queue') stats.queue++;
+        else if (col === 'col-rook') stats.rook++;
+        else if (col === 'col-planning') stats.planning++;
+        else if (col === 'col-done') stats.done++;
+        
+        if (task.priority === 'critical' && task.status !== 'done') {
+          stats.critical++;
+        }
+      });
+      
+      document.getElementById('stat-pending').textContent = stats.pending;
+      document.getElementById('stat-backlog').textContent = stats.backlog;
+      document.getElementById('stat-queue').textContent = stats.queue;
+      document.getElementById('stat-rook').textContent = stats.rook;
+      document.getElementById('stat-planning').textContent = stats.planning;
+      document.getElementById('stat-done').textContent = stats.done;
+      document.getElementById('stat-critical').textContent = stats.critical;
+    }
+    
+    // Update alerts panel
+    function updateAlerts() {
+      const criticalTasks = tasksData.tasks.filter(t => 
+        t.priority === 'critical' && t.status !== 'done'
+      );
+      
+      const container = document.getElementById('alerts-container');
+      if (criticalTasks.length === 0) {
+        container.innerHTML = '<div class="empty-state">No critical alerts</div>';
+      } else {
+        container.innerHTML = criticalTasks.map(t => `
+          <div class="alert-item">
+            <span class="alert-dot critical"></span>
+            <span><strong>${t.title}</strong>${t.dueDate ? ' — Due: ' + t.dueDate : ''}</span>
+          </div>
+        `).join('');
+      }
+    }
+    
+    // Render list view
+    function renderListView() {
+      const container = document.getElementById('list-content');
+      
+      // Group by priority
+      const critical = tasksData.tasks.filter(t => t.priority === 'critical' && t.status !== 'done');
+      const high = tasksData.tasks.filter(t => t.priority === 'high' && t.status !== 'done');
+      const active = tasksData.tasks.filter(t => t.status === 'active' || t.status === 'rook');
+      const done = tasksData.tasks.filter(t => t.status === 'done');
+      
+      let html = '';
+      
+      if (critical.length > 0) {
+        html += `
+          <div class="list-section">
+            <h2><i class="fas fa-circle" style="color:#ff4444"></i> Critical</h2>
+            ${critical.map(t => renderListItem(t, '<i class="fas fa-circle" style="color:#ff4444"></i>')).join('')}
+          </div>
+        `;
+      }
+      
+      if (active.length > 0) {
+        html += `
+          <div class="list-section">
+            <h2><i class="fas fa-crosshairs icon-success"></i> Active (Rook/Boss)</h2>
+            ${active.map(t => renderListItem(t, '<i class="fas fa-bolt icon-primary"></i>')).join('')}
+          </div>
+        `;
+      }
+      
+      if (high.length > 0) {
+        html += `
+          <div class="list-section">
+            <h2><i class="fas fa-exclamation-triangle icon-warning"></i> High Priority</h2>
+            ${high.map(t => renderListItem(t, '<i class="fas fa-exclamation-triangle icon-warning"></i>')).join('')}
+          </div>
+        `;
+      }
+      
+      if (done.length > 0) {
+        html += `
+          <div class="list-section">
+            <h2><i class="fas fa-check-circle icon-success"></i> Completed</h2>
+            ${done.slice(0, 10).map(t => renderListItem(t, '<i class="fas fa-check icon-success"></i>', true)).join('')}
+          </div>
+        `;
+      }
+      
+      container.innerHTML = html || '<div class="empty-state">No tasks</div>';
+    }
+    
+    function renderListItem(task, icon, faded = false) {
+      const priorityClass = `priority-${task.priority || 'medium'}`;
+      return `
+        <div class="list-item" style="${faded ? 'opacity: 0.6;' : ''}" onclick="toggleListDetails('${task.id}')">
+          <span class="list-status">${icon}</span>
+          <div class="list-content">
+            <div class="list-title">${task.title}</div>
+            <div class="list-meta">Owner: ${task.owner || 'Unassigned'}${task.dueDate ? ' • Due: ' + task.dueDate : ''}</div>
+          </div>
+          <span class="priority ${priorityClass}">${(task.priority || 'medium').toUpperCase()}</span>
+        </div>
+        <div class="list-details" id="list-details-${task.id}">
+          ${task.details || 'No additional details'}
+        </div>
+      `;
+    }
+    
+    function toggleListDetails(taskId) {
+      const details = document.getElementById('list-details-' + taskId);
+      if (details) {
+        details.classList.toggle('expanded');
+      }
+    }
+    
+    // State file polling for sub-agents
+    async function fetchState() {
+      try {
+        const resp = await fetch(STATE_URL + '?t=' + Date.now());
+        if (resp.ok) {
+          const state = await resp.json();
+          updateFromState(state);
+          
+          const badge = document.getElementById('sync-badge');
+          if (badge) {
+            badge.style.background = 'rgba(0,255,136,0.2)';
+            badge.querySelector('.live-dot').style.background = '#00ff88';
+            badge.querySelector('span').textContent = 'SYNCED';
+          }
+        }
+      } catch (e) {
+        console.log('State fetch error:', e);
+        const badge = document.getElementById('sync-badge');
+        if (badge) {
+          badge.style.background = 'rgba(255,170,0,0.2)';
+          badge.querySelector('.live-dot').style.background = '#ffaa00';
+          badge.querySelector('span').textContent = 'POLLING';
+        }
+      }
+    }
+    
+    function updateFromState(state) {
+      // Update sub-agents
+      const agents = state.subagents || {};
+      const active = agents.active || [];
+      const capacity = agents.capacity || 8;
+      
+      document.getElementById('agents-count').textContent = active.length;
+      document.getElementById('stat-agents').textContent = `${active.length}/${capacity}`;
+      document.getElementById('count-agents').textContent = `${active.length}/${capacity}`;
+      
+      const agentsCol = document.getElementById('col-agents');
+      const agentsStatus = document.getElementById('agents-status');
+      const agentsMeta = document.getElementById('agents-meta');
+      
+      if (active.length === 0) {
+        agentsCol.innerHTML = '<div class="empty-state" id="agents-empty"><i class="fas fa-check-circle icon-success"></i> Ready to spawn<br><small style="color:#00ff88;">' + capacity + ' slots available</small></div>';
+        agentsStatus.style.color = '#00ff88';
+        agentsStatus.innerHTML = '<i class="fas fa-check-circle icon-success"></i> Ready — ' + capacity + ' slots available';
+        agentsMeta.textContent = 'Spawn sub-agents for parallel work';
+      } else {
+        agentsStatus.style.color = '#00d4ff';
+        agentsStatus.innerHTML = '<span class="spinner"></span><strong>' + active.length + ' RUNNING</strong> — ' + (capacity - active.length) + ' slots free';
+        
+        // Build detailed quick panel info
+        const quickPanelDetails = active.map((a, i) => {
+          const steps = a.steps || [];
+          const progress = a.progress || '0%';
+          const lastUpdate = a.lastUpdate || '';
+          return `<div style="margin-top:8px;padding:8px;background:rgba(0,0,0,0.2);border-radius:6px;">
+            <strong style="color:#00d4ff;">${a.task || a.label || 'Sub-agent ' + (i+1)}</strong>
+            ${steps.length > 0 ? '<ul class="agent-steps">' + steps.map(s => '<li><i class="fas fa-angle-right icon-primary" style="margin-right:4px;"></i>' + escapeHtmlText(s) + '</li>').join('') + '</ul>' : ''}
+            <div class="agent-progress-bar"><div class="agent-progress-fill" style="width:${progress}"></div></div>
+            ${lastUpdate ? '<div class="agent-update-time">Updated: ' + lastUpdate + '</div>' : ''}
+          </div>`;
+        }).join('');
+        agentsMeta.innerHTML = quickPanelDetails;
+        
+        // Render detailed agent cards in column
+        agentsCol.innerHTML = active.map((a, i) => {
+          const steps = a.steps || [];
+          const progress = a.progress || '0%';
+          const lastUpdate = a.lastUpdate || '';
+          const progressNum = parseInt(progress) || 0;
+          const agentData = encodeURIComponent(JSON.stringify(a));
+          
+          return `
+          <div class="task agent-running" style="border-color: #00d4ff; background: rgba(0,212,255,0.1); cursor: pointer;"
+               onclick="openSubagentModal(decodeURIComponent('${agentData}'))">
+            <div class="task-title">${a.task || a.label || 'Sub-agent ' + (i+1)}</div>
+            <div class="task-meta">
+              <span>${a.startedAt || 'running'}</span>
+              <span class="priority" style="background:#00d4ff;color:#000;">
+                <span class="spinner" style="width:10px;height:10px;border-width:1.5px;margin-right:4px;"></span>RUNNING
+              </span>
+            </div>
+            ${steps.length > 0 ? `
+            <ul class="agent-steps">
+              ${steps.map(s => '<li><i class="fas fa-angle-right icon-primary" style="margin-right:4px;"></i>' + escapeHtmlText(s) + '</li>').join('')}
+            </ul>
+            ` : ''}
+            <div class="agent-progress-bar">
+              <div class="agent-progress-fill" style="width:${progress}"></div>
+            </div>
+            ${lastUpdate ? '<div class="agent-update-time">Updated: ' + lastUpdate + '</div>' : ''}
+          </div>
+        `}).join('');
+      }
+      
+      // Helper function to escape HTML and strip/convert emojis in agent steps
+      function escapeHtmlText(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        let html = div.innerHTML;
+        // Strip common emojis from the beginning of the text
+        html = html.replace(/^[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}✓✅⚡🔴📋📥🎯🤖⏳💬➤📂🔍⚠️]+\s*/gu, '');
+        return html;
+      }
+      
+      // Update Rook/Boss status
+      if (state.rook) {
+        document.getElementById('rook-task').textContent = state.rook.task || 'Ready for tasks';
+        if (state.rook.startedAt) {
+          document.getElementById('rook-meta').textContent = 'Started: ' + state.rook.startedAt + ' • Session: main';
+        }
+      }
+    }
+    
+    // Drag and drop for columns
+    document.querySelectorAll('.column-body').forEach(col => {
+      col.addEventListener('dragover', e => {
+        e.preventDefault();
+        col.style.background = 'rgba(0,212,255,0.1)';
+      });
+      
+      col.addEventListener('dragleave', () => {
+        col.style.background = '';
+      });
+      
+      col.addEventListener('drop', (e) => {
+        e.preventDefault();
+        col.style.background = '';
+        
+        const taskId = e.dataTransfer.getData('text/plain');
+        const newStatus = COLUMN_STATUS[col.id];
+        
+        if (taskId && newStatus) {
+          const task = tasksData.tasks.find(t => t.id === taskId);
+          if (task) {
+            const previousStatus = task.status;
+            task.status = newStatus;
+            saveTasks();
+            renderTasks();
+            
+            // If dropped in Rook/Boss column, add to inbox for processing
+            if (col.id === 'col-rook' && previousStatus !== 'active' && previousStatus !== 'rook') {
+              addToRookInbox(task);
+            }
+          }
+        }
+      });
+    });
+    
+    // Add Task Modal
+    function openAddTaskModal() {
+      document.getElementById('addTaskModal').classList.add('active');
+      document.getElementById('new-task-title').focus();
+    }
+    
+    function closeAddTaskModal() {
+      document.getElementById('addTaskModal').classList.remove('active');
+      // Clear form
+      document.getElementById('new-task-title').value = '';
+      document.getElementById('new-task-details').value = '';
+      document.getElementById('new-task-priority').value = 'medium';
+      document.getElementById('new-task-owner').value = '';
+      document.getElementById('new-task-status').value = 'pending';
+    }
+    
+    function addNewTask() {
+      const title = document.getElementById('new-task-title').value.trim();
+      if (!title) {
+        alert('Please enter a task title');
+        return;
+      }
+      
+      const newTask = {
+        id: 'task-' + Date.now(),
+        title: title,
+        details: document.getElementById('new-task-details').value.trim(),
+        priority: document.getElementById('new-task-priority').value,
+        owner: document.getElementById('new-task-owner').value.trim() || 'Unassigned',
+        status: document.getElementById('new-task-status').value,
+        source: 'manual',
+        createdAt: new Date().toISOString()
+      };
+      
+      tasksData.tasks.unshift(newTask);
+      saveTasks();
+      renderTasks();
+      closeAddTaskModal();
+    }
+    
+    // Close modal on overlay click
+    document.getElementById('addTaskModal').addEventListener('click', (e) => {
+      if (e.target.id === 'addTaskModal') {
+        closeAddTaskModal();
+      }
+    });
+    
+    // Close modal on Escape key
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeAddTaskModal();
+        closeTaskModal();
+        closeSubagentModal();
+      }
+    });
+    
+    // View toggle
+    function setView(view) {
+      document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+      event.target.classList.add('active');
+      document.getElementById('kanbanView').style.display = view === 'kanban' ? 'flex' : 'none';
+      document.getElementById('listView').style.display = view === 'list' ? 'block' : 'none';
+    }
+    
+    // Panel toggle
+    function togglePanel() {
+      document.getElementById('quickPanel').classList.toggle('collapsed');
+    }
+    
+    // Update time
+    function updateTime() {
+      const now = new Date().toLocaleString('en-US', { 
+        month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true 
+      });
+      document.getElementById('timestamp').textContent = now;
+      document.getElementById('footer-time').textContent = now;
+    }
+    
+    // Initialize
+    updateTime();
+    setInterval(updateTime, 1000);
+    
+    // Load tasks and state
+    loadTasks();
+    fetchState();
+    
+    // Poll for updates
+    setInterval(loadTasks, 30000); // Reload tasks every 30s
+    setInterval(fetchState, 5000);  // Poll state every 5s
+    
+    // Gateway connection (backup for real-time updates)
+    const GATEWAY_URL = 'ws://127.0.0.1:18789';
+    const GATEWAY_TOKEN = 'svCNLi9-3uOjtE_Z5F_pyXr-MjecT4oUTjo38peMOIQ';
+    
+    let ws = null;
+    let connected = false;
+    let reconnectAttempts = 0;
+    
+    function connectGateway() {
+      if (ws && ws.readyState === WebSocket.OPEN) return;
+      
+      try {
+        ws = new WebSocket(GATEWAY_URL);
+        
+        ws.onopen = () => {
+          console.log('Gateway connected');
+          ws.send(JSON.stringify({ type: 'auth', token: GATEWAY_TOKEN }));
+        };
+        
+        ws.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+            if (msg.type === 'auth' && msg.status === 'ok') {
+              connected = true;
+              reconnectAttempts = 0;
+              requestStatus();
+            } else if (msg.type === 'subagents') {
+              updateFromState({ subagents: msg });
+            }
+          } catch (e) {
+            console.log('Gateway message:', event.data);
+          }
+        };
+        
+        ws.onclose = () => {
+          connected = false;
+          setTimeout(() => {
+            reconnectAttempts++;
+            if (reconnectAttempts < 10) connectGateway();
+          }, Math.min(1000 * reconnectAttempts, 10000));
+        };
+        
+        ws.onerror = (err) => {
+          console.error('Gateway error:', err);
+        };
+      } catch (e) {
+        console.error('Failed to connect:', e);
+      }
+    }
+    
+    function requestStatus() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'subagents.list' }));
+      }
+    }
+    
+    setInterval(() => {
+      if (connected) requestStatus();
+    }, 10000);
+    
+    connectGateway();
+    
+    // ===== CHAT WIDGET =====
+    const MESSAGES_URL = './rook-messages.json';
+    let chatMessages = [];
+    let chatOpen = false;
+    let lastMessageCount = 0;
+    
+    // Toggle chat panel
+    function toggleChat() {
+      chatOpen = !chatOpen;
+      const panel = document.getElementById('chatPanel');
+      const toggle = document.getElementById('chatToggle');
+      const icon = document.getElementById('chatToggleIcon');
+      
+      if (chatOpen) {
+        panel.classList.add('open');
+        toggle.classList.add('open');
+        icon.className = 'fas fa-times';
+        document.getElementById('chatInput').focus();
+        // Remove unread badge when opening
+        const badge = toggle.querySelector('.unread-badge');
+        if (badge) badge.remove();
+      } else {
+        panel.classList.remove('open');
+        toggle.classList.remove('open');
+        icon.className = 'fas fa-comment';
+      }
+    }
+    
+    // Load messages from JSON
+    async function loadChatMessages() {
+      try {
+        const resp = await fetch(MESSAGES_URL + '?t=' + Date.now());
+        if (resp.ok) {
+          const data = await resp.json();
+          chatMessages = data.messages || [];
+          renderChatMessages();
+          
+          // Show unread badge if new messages and panel is closed
+          if (!chatOpen && chatMessages.length > lastMessageCount) {
+            const rookMessages = chatMessages.filter(m => m.from === 'rook').length;
+            const prevRookMessages = lastMessageCount > 0 ? 
+              chatMessages.slice(0, lastMessageCount).filter(m => m.from === 'rook').length : 0;
+            
+            if (rookMessages > prevRookMessages) {
+              showUnreadBadge();
+            }
+          }
+          lastMessageCount = chatMessages.length;
+        }
+      } catch (e) {
+        console.error('Failed to load chat messages:', e);
+      }
+    }
+    
+    // Show unread badge
+    function showUnreadBadge() {
+      const toggle = document.getElementById('chatToggle');
+      if (!toggle.querySelector('.unread-badge')) {
+        const badge = document.createElement('span');
+        badge.className = 'unread-badge';
+        badge.textContent = '!';
+        toggle.appendChild(badge);
+      }
+    }
+    
+    // Render chat messages
+    function renderChatMessages() {
+      const container = document.getElementById('chatMessages');
+      
+      if (chatMessages.length === 0) {
+        container.innerHTML = `
+          <div class="chat-empty">
+            <div class="chat-empty-icon">♜</div>
+            <div class="chat-empty-text">Send a message to Rook</div>
+            <div class="chat-empty-hint">Messages are saved for Rook to respond to</div>
+          </div>
+        `;
+        return;
+      }
+      
+      container.innerHTML = chatMessages.map(msg => {
+        const time = new Date(msg.timestamp).toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true
+        });
+        return `
+          <div class="chat-message ${msg.from}">
+            <div class="message-content">${escapeHtml(msg.text)}</div>
+            <div class="message-time">${time}</div>
+          </div>
+        `;
+      }).join('');
+      
+      // Scroll to bottom
+      container.scrollTop = container.scrollHeight;
+    }
+    
+    // Escape HTML to prevent XSS
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML.replace(/\n/g, '<br>');
+    }
+    
+    // Send message
+    async function sendChatMessage() {
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      
+      if (!text) return;
+      
+      // Add user message
+      const newMessage = {
+        from: 'user',
+        text: text,
+        timestamp: new Date().toISOString()
+      };
+      
+      chatMessages.push(newMessage);
+      input.value = '';
+      input.style.height = 'auto';
+      renderChatMessages();
+      
+      // Save to JSON
+      await saveChatMessages();
+    }
+    
+    // Save messages to JSON
+    async function saveChatMessages() {
+      try {
+        await fetch(MESSAGES_URL, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: chatMessages }, null, 2)
+        });
+      } catch (e) {
+        console.error('Failed to save chat messages:', e);
+      }
+    }
+    
+    // Handle Enter key to send (Shift+Enter for newline)
+    document.getElementById('chatInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendChatMessage();
+      }
+    });
+    
+    // Auto-resize textarea
+    document.getElementById('chatInput').addEventListener('input', function() {
+      this.style.height = 'auto';
+      this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+    });
+    
+    // Load chat messages on start
+    loadChatMessages();
+    
+    // Poll for new messages every 5 seconds
+    setInterval(loadChatMessages, 5000);
+    
+    // ===== MOBILE FUNCTIONALITY =====
+    
+    // Mobile sidebar toggle
+    function toggleMobileSidebar() {
+      const sidebar = document.getElementById('mobileSidebar');
+      const overlay = document.getElementById('mobileOverlay');
+      const hamburger = document.getElementById('hamburger');
+      
+      sidebar.classList.toggle('open');
+      overlay.classList.toggle('active');
+      hamburger.classList.toggle('active');
+    }
+    
+    function closeMobileSidebar() {
+      const sidebar = document.getElementById('mobileSidebar');
+      const overlay = document.getElementById('mobileOverlay');
+      const hamburger = document.getElementById('hamburger');
+      
+      sidebar.classList.remove('open');
+      overlay.classList.remove('active');
+      hamburger.classList.remove('active');
+    }
+    
+    // Mobile navigation to column
+    const COLUMN_INDEX = {
+      'pending': 0,
+      'backlog': 1,
+      'queue': 2,
+      'rook': 3,
+      'planning': 4,
+      'agents': 5,
+      'done': 6
+    };
+    
+    function mobileNavTo(colName) {
+      const container = document.getElementById('mobileSwipeView');
+      const colIndex = COLUMN_INDEX[colName] || 0;
+      const scrollTarget = window.innerWidth * colIndex;
+      
+      container.scrollTo({ left: scrollTarget, behavior: 'smooth' });
+      closeMobileSidebar();
+      updateMobileNavActive(colName);
+    }
+    
+    function updateMobileNavActive(colName) {
+      // Update sidebar nav
+      document.querySelectorAll('.mobile-nav-item').forEach(item => {
+        item.classList.remove('active');
+        if (item.textContent.toLowerCase().includes(colName)) {
+          item.classList.add('active');
+        }
+      });
+      
+      // Update bottom nav
+      document.querySelectorAll('.bottom-nav-item').forEach(item => {
+        item.classList.remove('active');
+        if (item.dataset.col === colName) {
+          item.classList.add('active');
+        }
+      });
+      
+      // Update swipe dots
+      const dots = document.querySelectorAll('.swipe-dot');
+      dots.forEach((dot, i) => {
+        dot.classList.toggle('active', i === COLUMN_INDEX[colName]);
+      });
+    }
+    
+    // Mobile view toggle
+    function setViewMobile(view) {
+      if (view === 'list') {
+        document.getElementById('mobileSwipeView').style.display = 'none';
+        document.getElementById('listView').style.display = 'block';
+      } else {
+        document.getElementById('mobileSwipeView').style.display = 'block';
+        document.getElementById('listView').style.display = 'none';
+      }
+      closeMobileSidebar();
+    }
+    
+    // Clone columns for mobile swipe view
+    function initMobileColumns() {
+      const kanban = document.getElementById('kanbanView');
+      const mobileContainer = document.getElementById('mobileColumns');
+      
+      if (!mobileContainer || window.innerWidth >= 1024) return;
+      
+      // Clone columns
+      const columns = kanban.querySelectorAll('.column');
+      mobileContainer.innerHTML = '';
+      
+      columns.forEach(col => {
+        const clone = col.cloneNode(true);
+        mobileContainer.appendChild(clone);
+        
+        // Re-attach drag listeners
+        setupTaskListeners(clone);
+      });
+    }
+    
+    // Update mobile column counts
+    function updateMobileCounts() {
+      const counts = {
+        'pending': document.getElementById('count-pending')?.textContent || '0',
+        'backlog': document.getElementById('count-backlog')?.textContent || '0',
+        'queue': document.getElementById('count-queue')?.textContent || '0',
+        'rook': document.getElementById('count-rook')?.textContent || '0',
+        'planning': document.getElementById('count-planning')?.textContent || '0',
+        'agents': document.getElementById('count-agents')?.textContent || '0/8',
+        'done': document.getElementById('count-done')?.textContent || '0'
+      };
+      
+      // Update mobile sidebar counts
+      Object.keys(counts).forEach(key => {
+        const el = document.getElementById('mobile-count-' + key);
+        if (el) el.textContent = counts[key];
+      });
+      
+      // Update bottom nav badges
+      const pendingNum = parseInt(counts.pending) || 0;
+      const agentsNum = parseInt(counts.agents.split('/')[0]) || 0;
+      
+      const pendingBadge = document.getElementById('bottom-badge-pending');
+      const agentsBadge = document.getElementById('bottom-badge-agents');
+      
+      if (pendingBadge) {
+        pendingBadge.textContent = pendingNum;
+        pendingBadge.style.display = pendingNum > 0 ? 'flex' : 'none';
+      }
+      if (agentsBadge) {
+        agentsBadge.textContent = agentsNum;
+        agentsBadge.style.display = agentsNum > 0 ? 'flex' : 'none';
+      }
+    }
+    
+    // Handle swipe scroll to update indicators
+    document.getElementById('mobileSwipeView')?.addEventListener('scroll', function() {
+      const scrollLeft = this.scrollLeft;
+      const colWidth = window.innerWidth;
+      const activeCol = Math.round(scrollLeft / colWidth);
+      
+      const colNames = ['pending', 'backlog', 'queue', 'rook', 'planning', 'agents', 'done'];
+      updateMobileNavActive(colNames[activeCol] || 'pending');
+    });
+    
+    // Pull to refresh
+    let pullStartY = 0;
+    let isPulling = false;
+    
+    document.addEventListener('touchstart', (e) => {
+      if (window.scrollY === 0) {
+        pullStartY = e.touches[0].clientY;
+        isPulling = true;
+      }
+    });
+    
+    document.addEventListener('touchmove', (e) => {
+      if (!isPulling) return;
+      const pullDistance = e.touches[0].clientY - pullStartY;
+      
+      if (pullDistance > 80 && window.scrollY === 0) {
+        document.getElementById('pullRefresh').classList.add('active');
+      }
+    });
+    
+    document.addEventListener('touchend', () => {
+      if (document.getElementById('pullRefresh').classList.contains('active')) {
+        // Trigger refresh
+        loadTasks();
+        fetchState();
+        
+        // Hide indicator after delay
+        setTimeout(() => {
+          document.getElementById('pullRefresh').classList.remove('active');
+        }, 1000);
+      }
+      isPulling = false;
+    });
+    
+    // Initialize mobile on load and resize
+    function handleMobileInit() {
+      if (window.innerWidth < 1024) {
+        initMobileColumns();
+        updateMobileCounts();
+      }
+    }
+    
+    // Override renderTasks to also update mobile view
+    const originalRenderTasks = renderTasks;
+    renderTasks = function() {
+      originalRenderTasks();
+      setTimeout(() => {
+        initMobileColumns();
+        updateMobileCounts();
+      }, 100);
+    };
+    
+    // Handle window resize
+    let resizeTimeout;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimeout);
+      resizeTimeout = setTimeout(handleMobileInit, 250);
+    });
+    
+    // Initial mobile setup
+    handleMobileInit();
+    
+    // Hide FAB when chat is open
+    const originalToggleChat = toggleChat;
+    toggleChat = function() {
+      originalToggleChat();
+      const fab = document.getElementById('fabAddTask');
+      if (fab) {
+        fab.style.display = chatOpen ? 'none' : 'flex';
+      }
+    };
+  </script>
+</body>
+</html>

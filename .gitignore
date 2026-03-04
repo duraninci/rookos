@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Runtime data (contains personal data)
+state.json
+tasks.json
+rook.db
+rook-inbox.json
+rook-messages.json
+
+# Logs
+*.log
+server.log
+
+# Environment
+.env
+.env.local
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

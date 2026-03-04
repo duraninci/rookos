@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="refresh" content="30">
+  <title>🤖 RookOS — Command Center</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 50%, #16213e 100%);
+      color: #eee;
+      min-height: 100vh;
+      overflow-x: auto;
+    }
+    
+    /* Header */
+    .header {
+      background: rgba(0,0,0,0.5);
+      padding: 12px 25px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #333;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header h1 { font-size: 22px; display: flex; align-items: center; gap: 10px; }
+    .header h1 span { color: #00d4ff; }
+    .header-right { display: flex; align-items: center; gap: 15px; }
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0,255,136,0.2);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+    }
+    .live-dot {
+      width: 8px; height: 8px;
+      background: #00ff88;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(0.9); }
+    }
+    .view-toggle {
+      display: flex;
+      background: rgba(255,255,255,0.1);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .view-btn {
+      padding: 6px 14px;
+      border: none;
+      background: transparent;
+      color: #888;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+    .view-btn.active {
+      background: #00d4ff;
+      color: #000;
+    }
+    .view-btn:hover:not(.active) { color: #fff; }
+    
+    /* Stats Bar */
+    .stats-bar {
+      display: flex;
+      gap: 30px;
+      padding: 15px 25px;
+      background: rgba(0,0,0,0.3);
+      border-bottom: 1px solid #333;
+      flex-wrap: wrap;
+    }
+    .stat { display: flex; flex-direction: column; align-items: center; min-width: 80px; }
+    .stat-value { font-size: 28px; font-weight: bold; color: #00d4ff; }
+    .stat-label { font-size: 10px; color: #666; text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+    
+    /* Quick Status Panel */
+    .quick-panel {
+      background: rgba(0,0,0,0.2);
+      border-bottom: 1px solid #333;
+      padding: 15px 25px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 15px;
+    }
+    .quick-panel.collapsed { display: none; }
+    .quick-card {
+      background: rgba(22, 33, 62, 0.8);
+      border-radius: 12px;
+      padding: 15px;
+      border-left: 4px solid #00ff88;
+    }
+    .quick-card.agents { border-left-color: #00d4ff; }
+    .quick-card.queue { border-left-color: #ffaa00; }
+    .quick-card.alerts { border-left-color: #ff4444; }
+    .quick-card h3 {
+      font-size: 12px;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+    .quick-content { font-size: 14px; }
+    .quick-content strong { color: #00d4ff; }
+    .quick-meta { font-size: 11px; color: #666; margin-top: 5px; }
+    .alert-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .alert-item:last-child { border-bottom: none; }
+    .alert-dot { width: 6px; height: 6px; border-radius: 50%; animation: pulse-red 1s infinite; }
+    .alert-dot.critical { background: #ff0000; }
+    .alert-dot.warning { background: #ffaa00; }
+    @keyframes pulse-red {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    
+    /* Main Layout - Kanban */
+    .main-layout { display: flex; min-height: calc(100vh - 220px); }
+    .main-layout.list-view { display: none; }
+    
+    /* Columns */
+    .column {
+      flex: 1;
+      min-width: 240px;
+      border-right: 1px solid #333;
+      display: flex;
+      flex-direction: column;
+    }
+    .column:last-child { border-right: none; }
+    .column-header {
+      padding: 12px 15px;
+      border-bottom: 1px solid #333;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(0,0,0,0.2);
+    }
+    .column-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .column-count {
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: bold;
+    }
+    .column-body {
+      flex: 1;
+      padding: 10px;
+      overflow-y: auto;
+    }
+    
+    /* Column Colors */
+    .col-unassigned .column-title { color: #888; }
+    .col-unassigned .column-count { background: #555; color: #fff; }
+    .col-queue .column-title { color: #ffaa00; }
+    .col-queue .column-count { background: #ffaa00; color: #000; }
+    .col-rook .column-title { color: #00ff88; }
+    .col-rook .column-count { background: #00ff88; color: #000; }
+    .col-agents .column-title { color: #00d4ff; }
+    .col-agents .column-count { background: #00d4ff; color: #000; }
+    .col-done .column-title { color: #666; }
+    .col-done .column-count { background: #444; color: #fff; }
+    
+    /* Task Cards */
+    .task {
+      background: rgba(30, 40, 70, 0.8);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      cursor: grab;
+      border: 1px solid #333;
+      transition: all 0.2s;
+    }
+    .task:hover {
+      border-color: #00d4ff;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(0,212,255,0.2);
+    }
+    .task.dragging { opacity: 0.5; }
+    .task-title { font-weight: 600; font-size: 13px; margin-bottom: 6px; line-height: 1.3; }
+    .task-meta {
+      font-size: 10px;
+      color: #888;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .task-owner {
+      background: rgba(255,255,255,0.1);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .priority {
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 9px;
+      font-weight: bold;
+    }
+    .priority-critical { background: #ff0000; color: #fff; animation: pulse-red 1s infinite; }
+    .priority-high { background: #ff4444; }
+    .priority-medium { background: #ffaa00; color: #000; }
+    .priority-low { background: #666; }
+    
+    /* List View */
+    .list-container {
+      display: none;
+      padding: 20px 25px;
+    }
+    .list-container.active { display: block; }
+    .list-section {
+      margin-bottom: 25px;
+    }
+    .list-section h2 {
+      font-size: 14px;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #333;
+    }
+    .list-item {
+      display: flex;
+      align-items: center;
+      padding: 12px 15px;
+      background: rgba(30, 40, 70, 0.6);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      gap: 15px;
+    }
+    .list-item:hover { background: rgba(30, 40, 70, 0.9); }
+    .list-status { font-size: 18px; }
+    .list-content { flex: 1; }
+    .list-title { font-weight: 600; margin-bottom: 3px; }
+    .list-meta { font-size: 11px; color: #666; }
+    
+    /* Empty state */
+    .empty-state {
+      color: #555;
+      text-align: center;
+      padding: 25px;
+      font-style: italic;
+      font-size: 13px;
+    }
+    
+    /* Sub-Agent Enhanced Cards */
+    .subagent-card {
+      background: rgba(30, 40, 70, 0.9);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 12px;
+      border: 1px solid #00d4ff;
+      border-left: 4px solid #00d4ff;
+      transition: all 0.2s;
+    }
+    .subagent-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0,212,255,0.25);
+    }
+    .subagent-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+    .subagent-title {
+      font-weight: 600;
+      font-size: 13px;
+      line-height: 1.4;
+      flex: 1;
+      padding-right: 10px;
+    }
+    .subagent-status {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: bold;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .subagent-status.running {
+      background: #00d4ff;
+      color: #000;
+      animation: pulse-status 2s infinite;
+    }
+    .subagent-status.queued {
+      background: #ffaa00;
+      color: #000;
+    }
+    .subagent-status.done {
+      background: #00ff88;
+      color: #000;
+    }
+    .subagent-status.error {
+      background: #ff4444;
+      color: #fff;
+    }
+    @keyframes pulse-status {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    .subagent-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: #888;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .subagent-runtime {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .subagent-runtime::before {
+      content: '⏱';
+    }
+    .subagent-progress-bar {
+      flex: 1;
+      max-width: 80px;
+      height: 4px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .subagent-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #00d4ff, #00ff88);
+      border-radius: 2px;
+      transition: width 0.5s ease;
+    }
+    .subagent-details {
+      background: rgba(0,0,0,0.3);
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-top: 8px;
+    }
+    .subagent-details-title {
+      font-size: 9px;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    .subagent-detail-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 11px;
+      color: #aaa;
+      margin-bottom: 4px;
+      line-height: 1.4;
+    }
+    .subagent-detail-item:last-child {
+      margin-bottom: 0;
+    }
+    .subagent-detail-bullet {
+      color: #00d4ff;
+      flex-shrink: 0;
+    }
+    .subagent-detail-bullet.done {
+      color: #00ff88;
+    }
+    .subagent-detail-bullet.working {
+      color: #ffaa00;
+      animation: pulse 1.5s infinite;
+    }
+    .subagent-detail-text {
+      flex: 1;
+    }
+    .subagent-detail-text.done {
+      text-decoration: line-through;
+      opacity: 0.6;
+    }
+    .subagent-last-update {
+      font-size: 9px;
+      color: #555;
+      margin-top: 8px;
+      text-align: right;
+    }
+    
+    /* Footer */
+    .footer {
+      padding: 12px 25px;
+      text-align: center;
+      color: #555;
+      font-size: 11px;
+      border-top: 1px solid #333;
+      background: rgba(0,0,0,0.2);
+    }
+    .footer a { color: #00d4ff; text-decoration: none; }
+    
+    /* Toggle button */
+    .panel-toggle {
+      background: none;
+      border: 1px solid #444;
+      color: #888;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .panel-toggle:hover { border-color: #00d4ff; color: #00d4ff; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🤖 <span>RookOS</span></h1>
+    <div class="header-right">
+      <button class="panel-toggle" onclick="togglePanel()">⚡ Quick View</button>
+      <div class="view-toggle">
+        <button class="view-btn active" onclick="setView('kanban')">Kanban</button>
+        <button class="view-btn" onclick="setView('list')">List</button>
+      </div>
+      <div class="live-badge" id="sync-badge">
+        <div class="live-dot"></div>
+        <span>SYNCED</span>
+      </div>
+      <span style="color:#555; font-size:12px;" id="timestamp"></span>
+    </div>
+  </div>
+  
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-value" id="stat-backlog">14</div>
+      <div class="stat-label">Backlog</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" style="color:#ffaa00;" id="stat-queue">1</div>
+      <div class="stat-label">Queue</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" style="color:#00ff88;" id="stat-rook">1</div>
+      <div class="stat-label">Rook</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" style="color:#00d4ff;" id="stat-agents">0/8</div>
+      <div class="stat-label">Sub-Agents</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" style="color:#666;" id="stat-done">5</div>
+      <div class="stat-label">Done</div>
+    </div>
+    <div class="stat" style="margin-left:auto;">
+      <div class="stat-value" style="color:#ff4444;" id="stat-critical">2</div>
+      <div class="stat-label">🔴 Critical</div>
+    </div>
+  </div>
+  
+  <!-- Quick Status Panel -->
+  <div class="quick-panel" id="quickPanel">
+    <div class="quick-card">
+      <h3>🎯 Rook Status</h3>
+      <div class="quick-content">
+        <strong>ACTIVE</strong> — Merging dashboards for Duran
+      </div>
+      <div class="quick-meta">Started: 9:32 AM • Session: main</div>
+    </div>
+    
+    <div class="quick-card agents">
+      <h3>🤖 Sub-Agents (<span id="agents-count">0</span>/8)</h3>
+      <div class="quick-content" id="agents-status" style="color:#00ff88;">
+        ✓ Ready — 8 slots available
+      </div>
+      <div class="quick-meta" id="agents-meta">Spawn sub-agents for parallel work</div>
+    </div>
+    
+    <div class="quick-card alerts">
+      <h3>🔴 Critical Alerts</h3>
+      <div class="alert-item">
+        <span class="alert-dot critical"></span>
+        <span><strong>Optavia MSA</strong> — Due TODAY</span>
+      </div>
+      <div class="alert-item">
+        <span class="alert-dot critical"></span>
+        <span><strong>Sarah:</strong> Examples + pricing due today</span>
+      </div>
+      <div class="alert-item">
+        <span class="alert-dot warning"></span>
+        <span><strong>20K leads</strong> — Enrichment pending</span>
+      </div>
+    </div>
+  </div>
+  
+  <!-- KANBAN VIEW -->
+  <div class="main-layout" id="kanbanView">
+    <!-- NOT ASSIGNED Column -->
+    <div class="column col-unassigned">
+      <div class="column-header">
+        <div class="column-title">📥 Backlog</div>
+        <div class="column-count">14</div>
+      </div>
+      <div class="column-body" id="col-backlog">
+        <div class="task" draggable="true">
+          <div class="task-title">🔴 Optavia MSA — Due TODAY</div>
+          <div class="task-meta">
+            <span class="task-owner">Sarah/Duran</span>
+            <span class="priority priority-critical">CRITICAL</span>
+          </div>
+        </div>
+        
+        <div class="task" draggable="true">
+          <div class="task-title">Sarah: Send Optavia examples + pricing</div>
+          <div class="task-meta">
+            <span class="task-owner">Sarah</span>
+            <span class="priority priority-critical">DUE TODAY</span>
+          </div>
+        </div>
+        
+        <div class="task" draggable="true">
+          <div class="task-title">Sarah: 5-pathway comparison doc</div>
+          <div class="task-meta">
+            <span class="task-owner">Sarah</span>
+            <span class="priority priority-critical">DUE TODAY</span>
+          </div>
+        </div>
+        
+        <div class="task" draggable="true">
+          <div class="task-title">🎙️ Audio I/O: Voice talk with Rook</div>
+          <div class="task-meta">
+            <span class="task-owner">Duran/Rook</span>
+            <span class="priority priority-high">HIGH</span>
+          </div>
+        </div>
+        
+        <div class="task" draggable="true">
+          <div class="task-title">🤖 OpenClaw chatbot for team</div>
+          <div class="task-meta">
+            <span class="task-owner">Duran/Rook</span>
+            <span class="priority priority-high">HIGH</span>
+          </div>
+        </div>
+        
+        <div class="task" draggable="true">
+          <div class="task-title">📦 Skill transfer to team OpenClaws</div>
+          <div class="task-meta">
+            <span class="task-owner">Duran/Rook</span>
+            <span class="priority priority-high">HIGH</span>
+          </div>
+        </div>
+        
+
+        
+        <div class="task" draggable="true">
+          <div class="task-title">3-tier lead enrichment (20,000+ leads)</div>
+          <div class="task-meta">
+            <span class="task-owner">Sub-agent</span>
+            <span class="priority priority-high">HIGH</span>
+          </div>
+        </div>
+        
+        <div class="task" draggable="true">
+          <div class="task-title">InsightEngine: Analyze remaining 7 calls</div>
+          <div class="task-meta">
+            <span class="task-owner">Sub-agent</span>
+            <span class="priority priority-high">HIGH</span>
+          </div>
+        </div>
+        
+        <div class="task" draggable="true">
+          <div class="task-title">InsightEngine: Set up 6AM daily cron</div>
+          <div class="task-meta">
+            <span class="task-owner">Rook</span>
+            <span class="priority priority-medium">MED</span>
+          </div>
+        </div>
+        
+        <div class="task" draggable="true">
+          <div class="task-title">Murat: Build sales tool preview</div>
+          <div class="task-meta">
+            <span class="task-owner">Murat</span>
+            <span class="priority priority-high">ASAP</span>
+          </div>
+        </div>
+        
+        <div class="task" draggable="true">
+          <div class="task-title">Burak: Follow sales qualification process</div>
+          <div class="task-meta">
+            <span class="task-owner">Burak</span>
+            <span class="priority priority-high">HIGH</span>
+          </div>
+        </div>
+        
+        <div class="task" draggable="true">
+          <div class="task-title">"AI for CEOs" community (School)</div>
+          <div class="task-meta">
+            <span class="task-owner">Duran/Murat</span>
+            <span class="priority priority-medium">MED</span>
+          </div>
+        </div>
+        
+        <div class="task" draggable="true">
+          <div class="task-title">Murat: Record coding screencast</div>
+          <div class="task-meta">
+            <span class="task-owner">Murat</span>
+            <span class="priority priority-medium">MED</span>
+          </div>
+        </div>
+        
+        <div class="task" draggable="true">
+          <div class="task-title">RookOS: Wire up real sub-agent spawning</div>
+          <div class="task-meta">
+            <span class="task-owner">Rook</span>
+            <span class="priority priority-medium">MED</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- QUEUE Column -->
+    <div class="column col-queue">
+      <div class="column-header">
+        <div class="column-title">📋 Queue</div>
+        <div class="column-count">1</div>
+      </div>
+      <div class="column-body" id="col-queue">
+        <div class="task" draggable="true">
+          <div class="task-title">Document 100 AI processes for 5 categories</div>
+          <div class="task-meta">
+            <span class="task-owner">Duran</span>
+            <span class="priority priority-low">LOW</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- ROOK Column -->
+    <div class="column col-rook">
+      <div class="column-header">
+        <div class="column-title">🎯 Rook</div>
+        <div class="column-count">1</div>
+      </div>
+      <div class="column-body" id="col-rook">
+        <div class="task" style="border-color: #00ff88; background: rgba(0,255,136,0.1);">
+          <div class="task-title">Updating RookOS with live sub-agent tracking</div>
+          <div class="task-meta">
+            <span>11:38 AM</span>
+            <span class="priority" style="background:#00ff88;color:#000;">ACTIVE</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- SUB-AGENTS Column -->
+    <div class="column col-agents">
+      <div class="column-header">
+        <div class="column-title">🤖 Sub-Agents</div>
+        <div class="column-count">0/8</div>
+      </div>
+      <div class="column-body" id="col-agents">
+        <div class="empty-state" id="agents-empty">
+          ✓ Ready to spawn<br>
+          <small style="color:#00ff88;">8 slots available</small>
+        </div>
+      </div>
+    </div>
+    
+    <!-- DONE Column -->
+    <div class="column col-done">
+      <div class="column-header">
+        <div class="column-title">✅ Done</div>
+        <div class="column-count">5</div>
+      </div>
+      <div class="column-body" id="col-done">
+        <div class="task" style="opacity: 0.7;">
+          <div class="task-title">✓ Google OAuth (both accounts)</div>
+          <div class="task-meta"><span>7:44 AM</span></div>
+        </div>
+        <div class="task" style="opacity: 0.7;">
+          <div class="task-title">✓ InsightEngine skill created</div>
+          <div class="task-meta"><span>8:43 AM</span></div>
+        </div>
+        <div class="task" style="opacity: 0.7;">
+          <div class="task-title">✓ Analyzed 3 Granola calls</div>
+          <div class="task-meta"><span>9:02 AM</span></div>
+        </div>
+        <div class="task" style="opacity: 0.7;">
+          <div class="task-title">✓ Delegation model → AGENTS.md</div>
+          <div class="task-meta"><span>8:47 AM</span></div>
+        </div>
+        <div class="task" style="opacity: 0.7;">
+          <div class="task-title">✓ Fixed gateway token (sub-agents working)</div>
+          <div class="task-meta"><span>11:37 AM</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- LIST VIEW -->
+  <div class="list-container" id="listView">
+    <div class="list-section">
+      <h2>🔴 Critical — Due Today</h2>
+      <div class="list-item">
+        <span class="list-status">🔴</span>
+        <div class="list-content">
+          <div class="list-title">Optavia MSA</div>
+          <div class="list-meta">Owner: Sarah/Duran • Due: TODAY</div>
+        </div>
+        <span class="priority priority-critical">CRITICAL</span>
+      </div>
+      <div class="list-item">
+        <span class="list-status">🔴</span>
+        <div class="list-content">
+          <div class="list-title">Sarah: Examples + Pricing</div>
+          <div class="list-meta">Owner: Sarah • Due: TODAY</div>
+        </div>
+        <span class="priority priority-critical">DUE TODAY</span>
+      </div>
+      <div class="list-item">
+        <span class="list-status">🔴</span>
+        <div class="list-content">
+          <div class="list-title">Sarah: 5-pathway doc</div>
+          <div class="list-meta">Owner: Sarah • Due: TODAY</div>
+        </div>
+        <span class="priority priority-critical">DUE TODAY</span>
+      </div>
+    </div>
+    
+    <div class="list-section">
+      <h2>🎯 Rook Active</h2>
+      <div class="list-item" style="border-left: 3px solid #00ff88;">
+        <span class="list-status">⚡</span>
+        <div class="list-content">
+          <div class="list-title">Merging dashboards</div>
+          <div class="list-meta">Started: 9:32 AM</div>
+        </div>
+        <span class="priority" style="background:#00ff88;color:#000;">ACTIVE</span>
+      </div>
+    </div>
+    
+    <div class="list-section">
+      <h2>📋 High Priority Queue</h2>
+      <div class="list-item">
+        <span class="list-status">🔶</span>
+        <div class="list-content">
+          <div class="list-title">3-tier lead enrichment</div>
+          <div class="list-meta">20,000+ leads • Owner: Sub-agent</div>
+        </div>
+        <span class="priority priority-high">HIGH</span>
+      </div>
+      <div class="list-item">
+        <span class="list-status">🔶</span>
+        <div class="list-content">
+          <div class="list-title">Fix gateway token</div>
+          <div class="list-meta">Sub-agents blocked • Owner: Duran</div>
+        </div>
+        <span class="priority priority-high">HIGH</span>
+      </div>
+      <div class="list-item">
+        <span class="list-status">🔶</span>
+        <div class="list-content">
+          <div class="list-title">Audio I/O: Voice with Rook</div>
+          <div class="list-meta">Owner: Duran/Rook</div>
+        </div>
+        <span class="priority priority-high">HIGH</span>
+      </div>
+    </div>
+    
+    <div class="list-section">
+      <h2>✅ Completed Today</h2>
+      <div class="list-item" style="opacity:0.6;">
+        <span class="list-status">✓</span>
+        <div class="list-content">
+          <div class="list-title">Google OAuth (Zen + Optimum7)</div>
+          <div class="list-meta">7:44 AM</div>
+        </div>
+      </div>
+      <div class="list-item" style="opacity:0.6;">
+        <span class="list-status">✓</span>
+        <div class="list-content">
+          <div class="list-title">InsightEngine skill created</div>
+          <div class="list-meta">8:43 AM</div>
+        </div>
+      </div>
+      <div class="list-item" style="opacity:0.6;">
+        <span class="list-status">✓</span>
+        <div class="list-content">
+          <div class="list-title">Analyzed 3 Granola calls</div>
+          <div class="list-meta">9:02 AM</div>
+        </div>
+      </div>
+      <div class="list-item" style="opacity:0.6;">
+        <span class="list-status">✓</span>
+        <div class="list-content">
+          <div class="list-title">Delegation model saved</div>
+          <div class="list-meta">8:47 AM</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <div class="footer">
+    Auto-refreshes every 30s • Drag tasks between columns • 
+    <span id="footer-time"></span>
+  </div>
+
+  <script>
+    // Real-time state from SQLite via API, fallback to file
+    const API_URL = '/state';
+    const FILE_URL = './state.json';
+    let useApi = true;  // Try API first
+    let lastState = null;
+    
+    async function fetchState() {
+      try {
+        const url = useApi ? API_URL : FILE_URL;
+        const resp = await fetch(url + '?t=' + Date.now());
+        if (resp.ok) {
+          const state = await resp.json();
+          updateFromState(state);
+          lastState = state;
+          // Update sync badge
+          const badge = document.getElementById('sync-badge');
+          if (badge) {
+            badge.style.background = useApi ? 'rgba(0,212,255,0.2)' : 'rgba(0,255,136,0.2)';
+            badge.querySelector('.live-dot').style.background = useApi ? '#00d4ff' : '#00ff88';
+            badge.querySelector('span').textContent = useApi ? 'LIVE' : 'SYNCED';
+          }
+        } else if (useApi) {
+          // API failed, try file fallback
+          useApi = false;
+          return fetchState();
+        }
+      } catch (e) {
+        if (useApi) {
+          // API error, try file fallback
+          useApi = false;
+          return fetchState();
+        }
+        console.log('State fetch error:', e);
+        const badge = document.getElementById('sync-badge');
+        if (badge) {
+          badge.style.background = 'rgba(255,170,0,0.2)';
+          badge.querySelector('.live-dot').style.background = '#ffaa00';
+          badge.querySelector('span').textContent = 'OFFLINE';
+        }
+      }
+    }
+    
+    function updateFromState(state) {
+      // Update sub-agents
+      const agents = state.subagents || {};
+      const active = agents.active || [];
+      const capacity = agents.capacity || 8;
+      
+      document.getElementById('agents-count').textContent = active.length;
+      document.getElementById('stat-agents').textContent = `${active.length}/${capacity}`;
+      
+      const agentsCol = document.getElementById('col-agents');
+      const agentsStatus = document.getElementById('agents-status');
+      const agentsMeta = document.getElementById('agents-meta');
+      
+      if (active.length === 0) {
+        agentsCol.innerHTML = '<div class="empty-state" id="agents-empty">✓ Ready to spawn<br><small style="color:#00ff88;">' + capacity + ' slots available</small></div>';
+        agentsStatus.style.color = '#00ff88';
+        agentsStatus.innerHTML = '✓ Ready — ' + capacity + ' slots available';
+        agentsMeta.textContent = 'Spawn sub-agents for parallel work';
+      } else {
+        agentsStatus.style.color = '#00d4ff';
+        agentsStatus.innerHTML = '<strong>' + active.length + ' RUNNING</strong> — ' + (capacity - active.length) + ' slots free';
+        agentsMeta.textContent = 'Processing ' + active.length + ' task(s)';
+        
+        // Use enhanced card rendering with details
+        agentsCol.innerHTML = active.map(a => renderSubagentCard(a)).join('');
+      }
+      
+      // Update Rook status
+      if (state.rook) {
+        const rookContent = document.querySelector('.quick-card:first-child .quick-content');
+        const rookMeta = document.querySelector('.quick-card:first-child .quick-meta');
+        if (rookContent) {
+          rookContent.innerHTML = '<strong>' + (state.rook.status || 'ACTIVE').toUpperCase() + '</strong> — ' + (state.rook.task || 'Idle');
+        }
+        if (rookMeta && state.rook.startedAt) {
+          rookMeta.textContent = 'Started: ' + state.rook.startedAt + ' • Session: main';
+        }
+      }
+      
+      // Update alerts
+      if (state.alerts && state.alerts.length > 0) {
+        const alertsCard = document.querySelector('.quick-card.alerts');
+        if (alertsCard) {
+          const alertsHtml = state.alerts.map(a => `
+            <div class="alert-item">
+              <span class="alert-dot ${a.type === 'critical' ? 'critical' : 'warning'}"></span>
+              <span><strong>${a.title}</strong> — ${a.message}</span>
+            </div>
+          `).join('');
+          alertsCard.querySelector('h3').nextElementSibling?.remove();
+          alertsCard.innerHTML = '<h3>🔴 Critical Alerts</h3>' + alertsHtml;
+        }
+      }
+      
+      // Update stats
+      if (state.stats) {
+        if (state.stats.backlog !== undefined) document.getElementById('stat-backlog').textContent = state.stats.backlog;
+        if (state.stats.queue !== undefined) document.getElementById('stat-queue').textContent = state.stats.queue;
+        if (state.stats.done !== undefined) document.getElementById('stat-done').textContent = state.stats.done;
+      }
+    }
+    
+    // Poll state - 2 seconds for live API, 5 seconds for file fallback
+    fetchState();
+    setInterval(() => fetchState(), useApi ? 2000 : 5000);
+    
+    // Gateway config (backup connection)
+    const GATEWAY_URL = 'ws://127.0.0.1:18789';
+    const GATEWAY_TOKEN = 'svCNLi9-3uOjtE_Z5F_pyXr-MjecT4oUTjo38peMOIQ';
+    
+    let ws = null;
+    let connected = false;
+    let reconnectAttempts = 0;
+    
+    function updateTime() {
+      const now = new Date().toLocaleString('en-US', { 
+        month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true 
+      });
+      document.getElementById('timestamp').textContent = now;
+      document.getElementById('footer-time').textContent = now;
+    }
+    updateTime();
+    setInterval(updateTime, 1000);
+    
+    // Connection status - disabled, using state.json polling instead
+    function setConnectionStatus(status, message) {
+      // No-op: badge is now controlled by fetchState()
+    }
+    
+    // Connect to gateway
+    function connectGateway() {
+      if (ws && ws.readyState === WebSocket.OPEN) return;
+      
+      setConnectionStatus('connecting');
+      
+      try {
+        ws = new WebSocket(GATEWAY_URL);
+        
+        ws.onopen = () => {
+          console.log('Gateway connected');
+          // Authenticate
+          ws.send(JSON.stringify({
+            type: 'auth',
+            token: GATEWAY_TOKEN
+          }));
+        };
+        
+        ws.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+            handleGatewayMessage(msg);
+          } catch (e) {
+            console.log('Gateway message:', event.data);
+          }
+        };
+        
+        ws.onclose = () => {
+          connected = false;
+          setConnectionStatus('offline');
+          // Reconnect after delay
+          setTimeout(() => {
+            reconnectAttempts++;
+            if (reconnectAttempts < 10) connectGateway();
+          }, Math.min(1000 * reconnectAttempts, 10000));
+        };
+        
+        ws.onerror = (err) => {
+          console.error('Gateway error:', err);
+          setConnectionStatus('offline');
+        };
+      } catch (e) {
+        console.error('Failed to connect:', e);
+        setConnectionStatus('offline');
+      }
+    }
+    
+    function handleGatewayMessage(msg) {
+      if (msg.type === 'auth' && msg.status === 'ok') {
+        connected = true;
+        reconnectAttempts = 0;
+        setConnectionStatus('connected');
+        // Request initial status
+        requestStatus();
+      } else if (msg.type === 'sessions' || msg.sessions) {
+        updateSessionsDisplay(msg.sessions || msg);
+      } else if (msg.type === 'subagents') {
+        updateSubagentsDisplay(msg);
+      }
+    }
+    
+    function requestStatus() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'sessions.list', limit: 20 }));
+        ws.send(JSON.stringify({ type: 'subagents.list' }));
+      }
+    }
+    
+    function updateSessionsDisplay(sessions) {
+      if (!sessions) return;
+      const mainSession = sessions.find(s => s.key === 'agent:main:main');
+      const subagentSessions = sessions.filter(s => s.key?.includes('subagent'));
+      
+      // Update stats
+      document.getElementById('stat-agents').textContent = `${subagentSessions.length}/8`;
+      
+      // Update quick panel
+      const quickContent = document.querySelector('.quick-card .quick-content');
+      if (quickContent && mainSession) {
+        quickContent.innerHTML = `<strong>ACTIVE</strong> — Main session connected`;
+      }
+    }
+    
+    function updateSubagentsDisplay(data) {
+      const active = data.active || [];
+      document.getElementById('stat-agents').textContent = `${active.length}/8`;
+      
+      const agentsCol = document.getElementById('col-agents');
+      if (active.length === 0) {
+        agentsCol.innerHTML = '<div class="empty-state">No active sub-agents<br><small style="color:#666;">Ready to spawn (8 slots available)</small></div>';
+      } else {
+        agentsCol.innerHTML = active.map(a => renderSubagentCard(a)).join('');
+      }
+    }
+    
+    // Calculate runtime from startedAt time string
+    function calculateRuntime(startedAt) {
+      if (!startedAt) return 'just now';
+      
+      // Parse time like "2:24 PM" or "14:24"
+      const now = new Date();
+      let startTime;
+      
+      if (startedAt.includes('AM') || startedAt.includes('PM')) {
+        // 12-hour format
+        const [time, period] = startedAt.split(' ');
+        let [hours, minutes] = time.split(':').map(Number);
+        if (period === 'PM' && hours !== 12) hours += 12;
+        if (period === 'AM' && hours === 12) hours = 0;
+        startTime = new Date(now);
+        startTime.setHours(hours, minutes, 0, 0);
+      } else if (startedAt.includes(':')) {
+        // 24-hour format or ISO
+        const [hours, minutes] = startedAt.split(':').map(Number);
+        startTime = new Date(now);
+        startTime.setHours(hours, minutes, 0, 0);
+      } else {
+        return startedAt; // Return as-is if can't parse
+      }
+      
+      // If start time is in the future (crossed midnight), adjust
+      if (startTime > now) {
+        startTime.setDate(startTime.getDate() - 1);
+      }
+      
+      const diffMs = now - startTime;
+      const diffMins = Math.floor(diffMs / 60000);
+      const diffHours = Math.floor(diffMins / 60);
+      const remainingMins = diffMins % 60;
+      
+      if (diffHours > 0) {
+        return `${diffHours}h ${remainingMins}m`;
+      } else if (diffMins > 0) {
+        return `${diffMins}m`;
+      } else {
+        return 'just now';
+      }
+    }
+    
+    // Parse progress percentage
+    function parseProgress(progress) {
+      if (!progress) return 50; // Default to 50% if unknown
+      if (typeof progress === 'number') return progress;
+      const match = progress.toString().match(/(\d+)/);
+      return match ? parseInt(match[1]) : 50;
+    }
+    
+    // Generate default detail bullets based on task
+    function generateDefaultDetails(task, status, progress) {
+      const progressNum = parseProgress(progress);
+      const details = [];
+      
+      // Smart defaults based on common task patterns
+      if (task.toLowerCase().includes('build') || task.toLowerCase().includes('create')) {
+        details.push({ text: 'Setting up project structure', done: progressNum > 10 });
+        details.push({ text: 'Implementing core functionality', done: progressNum > 40, working: progressNum > 10 && progressNum <= 40 });
+        details.push({ text: 'Adding UI components', done: progressNum > 60, working: progressNum > 40 && progressNum <= 60 });
+        details.push({ text: 'Testing and refinement', done: progressNum > 80, working: progressNum > 60 && progressNum <= 80 });
+        details.push({ text: 'Final review and cleanup', done: progressNum >= 100, working: progressNum > 80 && progressNum < 100 });
+      } else if (task.toLowerCase().includes('enrich') || task.toLowerCase().includes('lead')) {
+        details.push({ text: 'Loading data sources', done: progressNum > 10 });
+        details.push({ text: 'Processing records', done: progressNum > 50, working: progressNum > 10 && progressNum <= 50 });
+        details.push({ text: 'Validating results', done: progressNum > 80, working: progressNum > 50 && progressNum <= 80 });
+        details.push({ text: 'Saving enriched data', done: progressNum >= 100, working: progressNum > 80 && progressNum < 100 });
+      } else if (task.toLowerCase().includes('analyze') || task.toLowerCase().includes('review')) {
+        details.push({ text: 'Gathering context', done: progressNum > 20 });
+        details.push({ text: 'Running analysis', done: progressNum > 60, working: progressNum > 20 && progressNum <= 60 });
+        details.push({ text: 'Compiling findings', done: progressNum > 90, working: progressNum > 60 && progressNum <= 90 });
+        details.push({ text: 'Generating report', done: progressNum >= 100, working: progressNum > 90 && progressNum < 100 });
+      } else {
+        // Generic task progress
+        details.push({ text: 'Initializing task', done: progressNum > 10 });
+        details.push({ text: 'Processing...', done: progressNum > 50, working: progressNum > 10 && progressNum <= 50 });
+        details.push({ text: 'Finalizing', done: progressNum > 90, working: progressNum > 50 && progressNum <= 90 });
+        details.push({ text: 'Completing', done: progressNum >= 100, working: progressNum > 90 && progressNum < 100 });
+      }
+      
+      return details;
+    }
+    
+    // Render a single sub-agent card with details
+    function renderSubagentCard(agent) {
+      const runtime = calculateRuntime(agent.startedAt);
+      const progressNum = parseProgress(agent.progress);
+      const statusClass = (agent.status || 'RUNNING').toLowerCase();
+      
+      // Use provided details or generate defaults
+      const details = agent.details && agent.details.length > 0 
+        ? agent.details 
+        : generateDefaultDetails(agent.task, agent.status, agent.progress);
+      
+      const detailsHtml = details.slice(0, 5).map(d => {
+        let bulletClass = 'subagent-detail-bullet';
+        let textClass = 'subagent-detail-text';
+        let bullet = '○';
+        
+        if (d.done) {
+          bulletClass += ' done';
+          textClass += ' done';
+          bullet = '✓';
+        } else if (d.working) {
+          bulletClass += ' working';
+          bullet = '►';
+        }
+        
+        return `
+          <div class="subagent-detail-item">
+            <span class="${bulletClass}">${bullet}</span>
+            <span class="${textClass}">${d.text}</span>
+          </div>
+        `;
+      }).join('');
+      
+      return `
+        <div class="subagent-card">
+          <div class="subagent-header">
+            <div class="subagent-title">${agent.task || agent.label || 'Sub-agent'}</div>
+            <span class="subagent-status ${statusClass}">${agent.status || 'RUNNING'}</span>
+          </div>
+          <div class="subagent-meta">
+            <span class="subagent-runtime">${runtime}</span>
+            <div class="subagent-progress-bar">
+              <div class="subagent-progress-fill" style="width: ${progressNum}%;"></div>
+            </div>
+            <span>${progressNum}%</span>
+          </div>
+          <div class="subagent-details">
+            <div class="subagent-details-title">Current Progress</div>
+            ${detailsHtml}
+          </div>
+          ${agent.lastUpdate ? `<div class="subagent-last-update">Last update: ${agent.lastUpdate}</div>` : ''}
+        </div>
+      `;
+    }
+    
+    // Poll for updates every 10 seconds
+    setInterval(() => {
+      if (connected) requestStatus();
+    }, 10000);
+    
+    // Initial connection
+    connectGateway();
+    
+    // View toggle
+    function setView(view) {
+      document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+      event.target.classList.add('active');
+      document.getElementById('kanbanView').style.display = view === 'kanban' ? 'flex' : 'none';
+      document.getElementById('listView').style.display = view === 'list' ? 'block' : 'none';
+    }
+    
+    // Panel toggle
+    function togglePanel() {
+      document.getElementById('quickPanel').classList.toggle('collapsed');
+    }
+    
+    // Drag and drop
+    document.querySelectorAll('.task').forEach(task => {
+      task.addEventListener('dragstart', () => task.classList.add('dragging'));
+      task.addEventListener('dragend', () => task.classList.remove('dragging'));
+    });
+    
+    document.querySelectorAll('.column-body').forEach(col => {
+      col.addEventListener('dragover', e => e.preventDefault());
+      col.addEventListener('drop', () => {
+        const dragging = document.querySelector('.dragging');
+        if (dragging) col.appendChild(dragging);
+        updateCounts();
+      });
+    });
+    
+    function updateCounts() {
+      document.getElementById('stat-backlog').textContent = document.querySelectorAll('#col-backlog .task').length;
+      document.getElementById('stat-queue').textContent = document.querySelectorAll('#col-queue .task').length;
+      document.getElementById('stat-rook').textContent = document.querySelectorAll('#col-rook .task').length;
+      document.getElementById('stat-done').textContent = document.querySelectorAll('#col-done .task').length;
+    }
+  </script>
+</body>
+</html>
